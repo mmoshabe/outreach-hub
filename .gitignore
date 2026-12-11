@@ -5,3 +5,5 @@ outbox/
 __pycache__/
 *.pyc
 .pytest_cache/
+.private/
+n8n/build/

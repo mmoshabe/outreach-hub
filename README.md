@@ -40,6 +40,40 @@ replies logged ──► team board: owners, outreach, outcomes, which opening a
 
 Nothing is sent automatically. A draft that fails a check doesn't reach Outlook.
 
+## The production version: n8n + Salesforce + Gmail + Claude
+
+The Python code above proves the logic. [`n8n/`](n8n/) runs it on the tools a sales team already has, with **one
+automation platform** (n8n) and **one system of record** (Salesforce) instead of a private agent per salesperson.
+
+| # | Workflow | Runs | What it does |
+|---|---|---|---|
+| 1 | Discover brands | By hand (or weekly) | Claude searches the web for brands matching the team's shared signals; any fact whose source the search didn't return is dropped; brands are scored and upserted into Salesforce on their domain |
+| 2 | Import decision-makers | Every 15 min | Reads enrichment exports pasted into a Google Sheet inbox; keeps only people who can approve a budget; upserts Contacts on email (never twice); writes each row's outcome back |
+| 3 | Draft first emails | Every 5 min | When a rep clicks **Claim Brand** in Salesforce, Claude drafts an email to each decision-maker from the brand's sourced facts; code checks it; a passing draft lands in the rep's **Gmail Drafts** (never sent) with a Salesforce task |
+| 4 | Track sends and replies | Every 10 min | Opens only the threads workflow 3 created: closes the task when the rep has sent; when the contact replies, Claude classifies it, the outcome is saved for the whole team and the rep gets a follow-up task |
+
+**In Salesforce** ([brand-prospector/salesforce](https://github.com/mmoshabe/brand-prospector/tree/main/salesforce)):
+a **Claim Brand** button (screen flow) that tells a second rep who has the brand and since when, backed by a
+validation rule so no import or integration can take a brand another rep worked in the last 60 days; prospect score,
+signals and conflict fields; list views *Prospects free to claim* and *Claimed brands*; outreach status and reply
+outcome on each activity. n8n signs in server-to-server (JWT bearer flow, pre-authorised through a permission set).
+
+**Outlook instead of Gmail:** replace the two Gmail HTTP steps with Microsoft Graph (`POST /me/messages` creates a
+draft; `GET /me/messages?$filter=conversationId eq '…'` reads a thread). Everything else is unchanged.
+
+**Verified live (11 Dec 2026):** discovery found and saved Airwallex with two sourced signals ($0.56); the first run
+confirmed only one brand because a 6-search limit was too low, and Claude said so instead of guessing (now 12
+searches). Contacts imported with the non-decision-maker and a duplicate skipped; Claim Brand opened the deal; two
+drafts reached Gmail Drafts and passed the checks ($0.01). The first run also surfaced a silent failure: Salesforce's
+composite API returned 200 while rejecting a field, so the deal stayed "Requested" and would have been drafted again.
+Every composite step now fails the run loudly, with a test. `uv run pytest` covers the workflows' code offline.
+
+```bash
+uv run python n8n/deploy.py            # create credentials if missing, build and install (inactive)
+uv run python n8n/deploy.py --on "3: draft"     # switch a workflow on
+uv run python n8n/deploy.py --last "3: draft"   # what the latest run did, step by step
+```
+
 ## Run it
 
 ```bash
