@@ -58,6 +58,13 @@ Defined as metadata in [brand-prospector/salesforce](https://github.com/mmoshabe
 - n8n signs in server-to-server with the **JWT bearer flow**, pre-authorised through a permission set: no
   password and no user step.
 
+### The portal
+
+[`portal/`](portal/) is one screen for reps and managers on top of the same tools: the shared brand list with
+**Claim**, each brand's signals, contacts and email history, *My outreach*, a **team view** (who owns what, reply
+outcomes, which opening angle gets replies, duplicate approaches stopped) and *Import now*. It reads and writes
+Salesforce and starts the n8n workflows; it has no database of its own, and Salesforce's rules still apply.
+
 ### Outlook instead of Gmail
 
 Replace the two Gmail HTTP steps with Microsoft Graph: `POST /me/messages` creates a draft, and
@@ -131,6 +138,7 @@ scripts/demo.sh                   # the full scenario; the two draft steps cost 
 | `n8n/deploy.py` | Creates credentials, installs, switches workflows on/off, triggers runs, shows the last run |
 | `n8n/js_draft_check.js` | The draft checks, shared by the workflows |
 | `tests/test_n8n_workflows.py` | Wiring checks, "never sends" check, and the code nodes run under Node with stubbed inputs |
+| `portal/` | The web portal (Next.js) for reps and managers |
 | `src/outreach_hub/` | The Python prototype |
 | [`EVIDENCE.md`](EVIDENCE.md) | Problem, what I built, how I tested it, results and limits |
 | [`WALKTHROUGH.md`](WALKTHROUGH.md) | The 5-minute demo script |
