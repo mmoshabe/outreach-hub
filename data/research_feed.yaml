@@ -1,0 +1,44 @@
+# What the team's research agents found this week (fictional brands, facts and sources).
+# In real use this comes from each person's research, now written to one shared place.
+- name: Lumio Pay
+  domain: lumiopay.example
+  industry: fintech (payments)
+  hq: Lisbon, Portugal
+  facts:
+    - {id: lp1, signal: funding, text: "Raised a $120 million Series C in October 2026", source: "https://news.example/lumio-series-c"}
+    - {id: lp2, signal: us_expansion, text: "Plans to launch its consumer app in the US in 2027", source: "https://lumiopay.example/press/us-launch"}
+    - {id: lp3, signal: global_growth, text: "Grew to 9 million users across Europe and Latin America", source: "https://lumiopay.example/about"}
+- name: Kairo Motors
+  domain: kairomotors.example
+  industry: electric vehicles
+  hq: Seoul, South Korea
+  facts:
+    - {id: km1, signal: us_expansion, text: "Opening its first US showrooms in spring 2027", source: "https://autos.example/kairo-us"}
+    - {id: km2, signal: marketing_push, text: "Appointed a new global Chief Marketing Officer to build brand awareness abroad", source: "https://kairomotors.example/news/cmo"}
+- name: Nimbus Health
+  domain: nimbushealth.example
+  industry: digital health
+  hq: Berlin, Germany
+  facts:
+    - {id: nh1, signal: ipo, text: "Filed for an initial public offering in Frankfurt", source: "https://markets.example/nimbus-ipo"}
+    - {id: nh2, signal: global_growth, text: "Now operates in 14 countries", source: "https://nimbushealth.example/company"}
+- name: SkyArc Airways
+  domain: skyarc.example
+  industry: airline
+  hq: Dubai, UAE
+  facts:
+    - {id: sa1, signal: us_expansion, text: "Adding six new US routes in 2027", source: "https://travel.example/skyarc-routes"}
+    - {id: sa2, signal: marketing_push, text: "Launched a global rebrand", source: "https://skyarc.example/rebrand"}
+- name: Granite Cola
+  domain: granitecola.example
+  industry: soft drinks
+  hq: Atlanta, USA
+  facts:
+    - {id: gc1, signal: marketing_push, text: "Refreshed its packaging design", source: "https://granitecola.example/news"}
+- name: Verdant Foods
+  domain: verdantfoods.example
+  industry: plant-based food
+  hq: Amsterdam, Netherlands
+  facts:
+    - {id: vf1, signal: funding, text: "Raised $45 million to expand production", source: "https://news.example/verdant-raise"}
+    - {id: vf2, signal: marketing_push, text: "Launched its first TV campaign in the UK", source: "https://verdantfoods.example/press/tv"}

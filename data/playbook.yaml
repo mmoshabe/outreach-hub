@@ -1,0 +1,25 @@
+# The team's shared prospecting playbook: one set of criteria for everyone, instead of one private agent per person.
+# Everything here is fictional demo data.
+
+property:
+  name: Porto Verde FC
+  summary: >
+    A fictional European football club with a global fan base. Front-of-shirt, sleeve, stadium naming and
+    digital partnerships are available. Matches are broadcast in 120 countries, including the US.
+  ask: a 20-minute introductory call
+  existing_partner_categories: [sportswear, airline, beer]   # a new brand in these categories is a conflict
+
+# Signals that a brand is likely to spend on a big sponsorship, and how much each counts
+signals:
+  us_expansion:   {weight: 4, label: "Entering or expanding in the US"}
+  ipo:            {weight: 3, label: "Preparing to go public"}
+  funding:        {weight: 3, label: "Raised a large round in the last 12 months"}
+  global_growth:  {weight: 2, label: "Fast growth outside its home market"}
+  marketing_push: {weight: 2, label: "New brand or marketing push announced"}
+
+shortlist_min_score: 5        # below this, a brand isn't worth an approach yet
+claim_expires_days: 60        # a brand nobody has touched for 60 days is free to claim again
+
+# Only people who can approve a sponsorship budget
+decision_maker_titles: [chief executive, ceo, chief marketing officer, cmo, chief financial officer, cfo,
+                        chief operating officer, coo, chief brand officer, founder, president]
