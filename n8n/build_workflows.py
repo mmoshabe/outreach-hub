@@ -435,6 +435,9 @@ DRAFT_RECORD = r"""
 // After the mailbox step: one all-or-nothing Salesforce request per draft (task + deal status + brand activity date).
 const today = new Date().toISOString().slice(0, 10);
 const checks = $('Check drafts').all().map(x => x.json).filter(x => x.passed);
+const opps = $('Requested drafts').first().json.records || [];
+const hasRole = (oppId, contactId) => ((opps.find(o => o.Id === oppId) || {}).OpportunityContactRoles?.records || [])
+  .some(r => r.ContactId === contactId);
 return $input.all().map((item, i) => {
   const c = checks[i], g = item.json;
   const ok = !!(g.message && g.message.threadId);
@@ -445,7 +448,10 @@ return $input.all().map((item, i) => {
   return { json: { body: { allOrNone: true, compositeRequest: [
     { method: 'POST', url: '/services/data/v64.0/sobjects/Task', referenceId: 'task', body: task },
     { method: 'PATCH', url: `/services/data/v64.0/sobjects/Opportunity/${c.oppId}`, referenceId: 'opp', body: { Draft_Status__c: ok ? 'Drafted' : 'Failed' } },
-    { method: 'PATCH', url: `/services/data/v64.0/sobjects/Account/${c.accountId}`, referenceId: 'acc', body: { Last_Outreach__c: today } }] } } };
+    { method: 'PATCH', url: `/services/data/v64.0/sobjects/Account/${c.accountId}`, referenceId: 'acc', body: { Last_Outreach__c: today } },
+    // Show who was approached on the deal itself (once per person).
+    ...(ok && !hasRole(c.oppId, c.contact.Id) ? [{ method: 'POST', url: '/services/data/v64.0/sobjects/OpportunityContactRole', referenceId: 'role',
+        body: { OpportunityId: c.oppId, ContactId: c.contact.Id, Role: 'Decision Maker' } }] : [])] } } };
 });
 """
 
@@ -474,7 +480,8 @@ def drafts():
                                "combinator": "and"}, "options": {}}
     nodes = triggers(w, "drafts", {"field": "minutes", "minutesInterval": 5}) + [
         sf(w, "Requested drafts", "GET", "/query", [240, 180], query=(
-            "SELECT Id, Name, AccountId, Account.Name, Account.Industry, Account.Prospect_Signals__c, Account.Sales_Rep__c "
+            "SELECT Id, Name, AccountId, Account.Name, Account.Industry, Account.Prospect_Signals__c, Account.Sales_Rep__c, "
+            "(SELECT ContactId FROM OpportunityContactRoles) "
             "FROM Opportunity WHERE Draft_Status__c = 'Requested' ORDER BY CreatedDate LIMIT 3")),
         code(w, "Only if any", "return ($input.first().json.records || []).length ? $input.all() : [];", [460, 180]),
         sf(w, "Decision-makers and recent outreach", "GET", "/query", [680, 180], query=(
@@ -564,15 +571,17 @@ ${j.replyText}
 REPLY_UPDATES = CLAUDE_COST + r"""
 // Sent: close the rep's to-do. Reply: record the outcome on the task for the whole team, and give the owner a new task.
 const today = new Date().toISOString().slice(0, 10);
+// The task title follows the email: "Email draft ready…" -> "Sent: …" -> "Replied (Interested): …".
+const titled = (t, prefix) => (prefix + (t.Subject || '').replace(/^(Email draft ready in your mailbox|Sent|Replied \([^)]*\)): /, '')).slice(0, 255);
 return $input.all().map((item, i) => {
   const j = item.json.change ? item.json : { ...$('Build reply request').all()[i].json, request: undefined, classified: item.json };
   const t = j.task, calls = [];
   if (j.change === 'sent') {
-    calls.push({ method: 'PATCH', url: `/services/data/v64.0/sobjects/Task/${t.Id}`, referenceId: 't', body: { Outreach_Status__c: 'Sent', Status: 'Completed' } });
+    calls.push({ method: 'PATCH', url: `/services/data/v64.0/sobjects/Task/${t.Id}`, referenceId: 't', body: { Outreach_Status__c: 'Sent', Status: 'Completed', Subject: titled(t, 'Sent: ') } });
   } else {
     let c; try { c = jsonOut(j.classified); } catch (e) { c = { outcome: 'Other', summary: 'Could not classify: ' + e.message, next_step: 'Read the reply.' }; }
     calls.push({ method: 'PATCH', url: `/services/data/v64.0/sobjects/Task/${t.Id}`, referenceId: 't',
-                 body: { Outreach_Status__c: 'Replied', Reply_Outcome__c: c.outcome, Status: 'Completed' } });
+                 body: { Outreach_Status__c: 'Replied', Reply_Outcome__c: c.outcome, Status: 'Completed', Subject: titled(t, `Replied (${c.outcome}): `) } });
     calls.push({ method: 'POST', url: '/services/data/v64.0/sobjects/Task', referenceId: 'n', body: {
       Subject: `Reply from ${t.Who ? t.Who.Name : 'contact'}: ${c.outcome}`.slice(0, 255), WhoId: t.WhoId, WhatId: t.WhatId,
       Status: 'Not Started', Priority: c.outcome === 'Interested' ? 'High' : 'Normal', ActivityDate: today,

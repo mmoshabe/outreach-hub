@@ -156,7 +156,7 @@ def test_replies_detect_send_then_reply_and_ignore_drafts():
         {"internalDate": "2", "labelIds": ["SENT"]},
         {"internalDate": "3", "labelIds": ["INBOX", "UNREAD"], "payload": {"mimeType": "text/plain", "body": {"data": body}}}]}
     tasks = [{"Id": "00T1", "WhoId": "003A", "Who": {"Name": "Ana Ribeiro"}, "WhatId": "006A", "AccountId": "001A",
-              "Outreach_Status__c": "Drafted"}]
+              "Outreach_Status__c": "Drafted", "Subject": "Email draft ready in your mailbox: Hello Lumio"}]
     out = run_js(code_of("outreachReplies", "Find sends and replies"), [thread], {"Open outreach": [{"records": tasks}]})
     assert out[0]["change"] == "reply" and out[0]["replyText"] == "Thanks Sam, happy to talk next week."
     sent_only = {"messages": thread["messages"][:2]}
@@ -167,6 +167,21 @@ def test_replies_detect_send_then_reply_and_ignore_drafts():
                  [claude_reply({"outcome": "Interested", "summary": "Wants a call", "next_step": "Book it"}, "claude-opus-5-5")],
                  {"Build reply request": reqs})[0]["body"]["compositeRequest"]
     assert upd[0]["body"]["Reply_Outcome__c"] == "Interested" and upd[1]["body"]["Priority"] == "High"
+    assert upd[0]["body"]["Subject"] == "Replied (Interested): Hello Lumio"
+    sent = run_js(code_of("outreachReplies", "Salesforce updates"), [{"change": "sent", "task": tasks[0]}])[0]["body"]["compositeRequest"]
+    assert sent[0]["body"]["Subject"] == "Sent: Hello Lumio"
+
+
+def test_draft_adds_contact_role_once():
+    check = {"passed": True, "oppId": "006A", "accountId": "001A", "warnings": [], "cost_usd": 0.005,
+             "contact": {"Id": "003A", "Name": "Ana Ribeiro", "Title": "CMO"},
+             "draft": {"subject": "Hi", "body": "b", "angle": "us_expansion"}}
+    gmail = {"id": "r1", "message": {"threadId": "t1"}}
+    def calls(roles):
+        refs = {"Check drafts": [check], "Requested drafts": [{"records": [{"Id": "006A", "OpportunityContactRoles": roles}]}]}
+        return [c["referenceId"] for c in run_js(code_of("outreachDrafts", "Record draft"), [gmail], refs)[0]["body"]["compositeRequest"]]
+    assert "role" in calls(None)
+    assert "role" not in calls({"records": [{"ContactId": "003A"}]})
 
 
 def test_composite_failures_fail_the_run():
