@@ -1,91 +1,144 @@
 # Outreach hub: one shared prospecting workflow for a sponsorship sales team
 
-**Proof of concept with fictional data.** Built to show how a sales team where everyone runs their own AI agent
-could work from one shared process instead, without changing where they work.
+[![tests](https://github.com/mmoshabe/outreach-hub/actions/workflows/tests.yml/badge.svg)](https://github.com/mmoshabe/outreach-hub/actions/workflows/tests.yml)
+
+**Proof of concept, built and tested by me with fictional contacts.** It shows how a sales team where every person
+runs their own AI agent could work from **one shared process** instead, without changing where they work.
+
+> **In one sentence:** reps keep working in Salesforce and their mailbox; behind it there is one shared list and one
+> set of rules, so nobody approaches a brand a colleague already owns, and everyone sees what's working.
 
 ## The problem
 
-Each salesperson has their own agent and criteria to find brands (just raised money, going public, entering the
-US), their own contact lists from enrichment tools, and their own AI-written emails in Outlook. So:
+Each salesperson has their own agent and criteria for finding brands (just raised money, going public, entering
+the US), their own contact lists from enrichment tools, and their own AI-written emails. So:
 
 - two people can approach the same CEO without knowing it;
 - what works (which opening gets replies) stays with one person;
 - nobody can see the whole pipeline.
 
-## Where people work
+The ask was **consolidation**: one shared process, with people still in control of what gets sent.
 
-**Salespeople keep working in Outlook.** The AI's draft appears in their Drafts folder; they edit it and press
-Send themselves. Behind it is **one shared prospect list**: before drafting, anyone can see whether a colleague
-already owns the brand. The list is a SQLite file in this demo; in a real team it is the CRM (the records map to
-Account, Contact and Activity).
+## The answer in three parts
 
-## How it works
+| | |
+|---|---|
+| **Where people work** | **Salesforce** (a *Claim Brand* button, list views, tasks) and **their mailbox** (drafts appear in Drafts; they edit and press Send) |
+| **How the automation runs** | **Four n8n workflows** on a schedule, calling **Claude** for research, drafting and reading replies |
+| **Where the information is stored** | **Only in Salesforce**: brands, signals and sources, contacts, owner, every email and every reply outcome |
 
 ```
-research (each person's, now to one place) ──► scored on the team's shared criteria (playbook.yaml)
-enrichment-tool export ──► decision-makers only (C-suite), each person once
-salesperson claims a brand ──► a second person is stopped: "Sam has been working Lumio Pay since 9 Dec…"
-Claude drafts from the brand's recorded facts ──► checks in code ──► Outlook draft ──► a person sends
-replies logged ──► team board: owners, outreach, outcomes, which opening angles get replies
+ Claude web search ──► 1 Discover brands ──► Salesforce Accounts (score + sourced signals, one per domain)
+ Enrichment export ──► Google Sheet ──► 2 Import decision-makers ──► Salesforce Contacts (C-suite only, once each)
+ Rep clicks Claim Brand ──► second rep refused ("Sam has had it since…") ──► deal opened
+                         ──► 3 Draft first emails ──► Claude draft ──► checks in code ──► Gmail Drafts + task
+ Rep sends ──► 4 Track sends and replies ──► task closed; reply classified ──► outcome saved + follow-up task
 ```
 
-| Step | What I built | How it's checked |
-|---|---|---|
-| Shared criteria | `data/playbook.yaml`: weighted signals (US expansion, IPO, funding, growth, marketing push), threshold, partner-category conflicts | Tests: scores, conflicts, shortlist |
-| Contacts | Import of an enrichment-tool CSV, keeping only people who can approve a budget, de-duplicated by email | Tests: a Marketing Manager is skipped; a contact exported by two people is stored once |
-| One owner per brand | Claim with who/when/last-contact message; claims expire after 60 days without activity | Tests: second claim stopped and logged; stale claim released |
-| AI drafts | Claude (structured output) writes from the brand's facts only | Checks: invented numbers, wrong first name, placeholders, pushy phrases, brand not named, facts not on the record |
-| Outlook | `.eml` marked unsent (opens in Outlook as a draft with a Send button); optional Microsoft Graph route (`POST /me/messages`) into the Drafts folder | Tests: the file opens as an unsent draft; Graph request shape against a mocked endpoint (not run against a live mailbox) |
-| Team board | One page: shortlist, owners, outreach, outcomes, positive replies by opening angle, duplicate approaches stopped | Test: renders owners, conflicts, outcomes and blocks |
-
-Nothing is sent automatically. A draft that fails a check doesn't reach Outlook.
-
-## The production version: n8n + Salesforce + Gmail + Claude
-
-The Python code above proves the logic. [`n8n/`](n8n/) runs it on the tools a sales team already has, with **one
-automation platform** (n8n) and **one system of record** (Salesforce) instead of a private agent per salesperson.
+## The four workflows
 
 | # | Workflow | Runs | What it does |
 |---|---|---|---|
-| 1 | Discover brands | By hand (or weekly) | Claude searches the web for brands matching the team's shared signals; any fact whose source the search didn't return is dropped; brands are scored and upserted into Salesforce on their domain |
-| 2 | Import decision-makers | Every 15 min | Reads enrichment exports pasted into a Google Sheet inbox; keeps only people who can approve a budget; upserts Contacts on email (never twice); writes each row's outcome back |
-| 3 | Draft first emails | Every 5 min | When a rep clicks **Claim Brand** in Salesforce, Claude drafts an email to each decision-maker from the brand's sourced facts; code checks it; a passing draft lands in the rep's **Gmail Drafts** (never sent) with a Salesforce task |
-| 4 | Track sends and replies | Every 10 min | Opens only the threads workflow 3 created: closes the task when the rep has sent; when the contact replies, Claude classifies it, the outcome is saved for the whole team and the rep gets a follow-up task |
+| 1 | **Discover brands** | By hand (or weekly) | Claude searches the web against the team's shared signals. Any fact whose source the search didn't return is dropped. Brands are scored, checked against existing partner categories, and upserted into Salesforce on their domain |
+| 2 | **Import decision-makers** | Every 15 min | Reads enrichment exports pasted into a Google Sheet. Keeps only people who can approve a budget, upserts Contacts on email (never twice), and writes each row's outcome back to the sheet |
+| 3 | **Draft first emails** | Every 5 min | After a rep claims a brand, Claude drafts an email to each decision-maker from the brand's sourced facts. Code checks it (invented numbers, wrong name, placeholders, pushy phrases, facts not on the record). A passing draft goes to the rep's **Gmail Drafts**, never sent, with a Salesforce task; a failing one becomes a "needs fix" task instead |
+| 4 | **Track sends and replies** | Every 10 min | Opens only the threads workflow 3 created. Closes the task once the rep has sent; when the contact replies, Claude classifies it (Interested / Not now / Declined / Out of office / Other), the outcome is saved on the activity and the rep gets a follow-up task, high priority if interested |
 
-**In Salesforce** ([brand-prospector/salesforce](https://github.com/mmoshabe/brand-prospector/tree/main/salesforce)):
-a **Claim Brand** button (screen flow) that tells a second rep who has the brand and since when, backed by a
-validation rule so no import or integration can take a brand another rep worked in the last 60 days; prospect score,
-signals and conflict fields; list views *Prospects free to claim* and *Claimed brands*; outreach status and reply
-outcome on each activity. n8n signs in server-to-server (JWT bearer flow, pre-authorised through a permission set).
+Workflows 2–4 only call Claude when there is a draft to write or a reply to read, so an idle hour costs nothing.
 
-**Outlook instead of Gmail:** replace the two Gmail HTTP steps with Microsoft Graph (`POST /me/messages` creates a
-draft; `GET /me/messages?$filter=conversationId eq '…'` reads a thread). Everything else is unchanged.
+### In Salesforce
 
-**Verified live (11 Dec 2026):** discovery found and saved Airwallex with two sourced signals ($0.56); the first run
-confirmed only one brand because a 6-search limit was too low, and Claude said so instead of guessing (now 12
-searches). Contacts imported with the non-decision-maker and a duplicate skipped; Claim Brand opened the deal; two
-drafts reached Gmail Drafts and passed the checks ($0.01). The first run also surfaced a silent failure: Salesforce's
-composite API returned 200 while rejecting a field, so the deal stayed "Requested" and would have been drafted again.
-Every composite step now fails the run loudly, with a test. Sending a draft closed its Salesforce task as Sent; a reply from another mailbox was classified Interested, recorded on the activity, and gave the rep a high-priority follow-up task. Claude also flagged that the reply was signed by the sender, not the contact (it was a test reply), and suggested checking it before booking. `uv run pytest` covers the workflows' code offline.
+Defined as metadata in [brand-prospector/salesforce](https://github.com/mmoshabe/brand-prospector/tree/main/salesforce):
 
-```bash
-uv run python n8n/deploy.py            # create credentials if missing, build and install (inactive)
-uv run python n8n/deploy.py --on "3: draft"     # switch a workflow on
-uv run python n8n/deploy.py --last "3: draft"   # what the latest run did, step by step
-```
+- **Claim Brand** button (screen flow): one rep per brand; a second rep is told who has it and since when.
+- **Validation rules** so the rule holds whichever tool writes to the record: no rep can take a brand another rep
+  worked in the last 60 days, and no one can claim a brand that clashes with an existing partner.
+- Prospect score, signals (with source links) and conflict fields; *Prospects free to claim* and *Claimed brands*
+  list views; outreach status, reply outcome and opening angle on every activity; a unique email key on Contact.
+- n8n signs in server-to-server with the **JWT bearer flow**, pre-authorised through a permission set: no
+  password and no user step.
+
+### Outlook instead of Gmail
+
+Replace the two Gmail HTTP steps with Microsoft Graph: `POST /me/messages` creates a draft, and
+`GET /me/messages?$filter=conversationId eq '…'` reads a thread. Nothing else changes.
+
+## Verified live (11 December 2026)
+
+Run end to end on a self-hosted n8n server against a Salesforce developer org and a Gmail account, with fictional
+contacts at a real company.
+
+| Step | Result | AI cost |
+|---|---|---|
+| Discover | Airwallex saved with two sourced signals (Series G funding; $1bn+ US investment plan), score 7 | $0.56 |
+| Import | CEO and CMO imported; the Marketing Manager skipped (no budget authority); a duplicate CMO stored once | – |
+| Claim | Claim Brand opened the deal; a claim by a second rep is refused | – |
+| Draft | Two drafts passed the checks and landed in Gmail Drafts, each opening with the brand's US plans | $0.01 |
+| Send | Sending a draft closed its Salesforce task as **Sent** | – |
+| Reply | A reply from another mailbox was classified **Interested** and gave the rep a high-priority follow-up task | <$0.01 |
+
+**What testing caught, and what I changed:**
+
+- **The AI said what it couldn't confirm.** Discovery confirmed only one of five brands because I'd set the search
+  limit too low (6). Claude listed the candidates it couldn't verify instead of guessing. Raised to 12 searches.
+- **A silent Salesforce failure.** Salesforce's composite API answered 200 while rejecting one field, so the deal
+  stayed "Requested" and the next run would have drafted the same emails again. I paused the workflow, fixed the
+  field, and made every composite step fail the run loudly, with a test.
+- **A suspicious reply.** Claude flagged that the reply was signed by the sender rather than the contact (it was my
+  test reply) and suggested confirming it before booking a call.
+
+**Not measured:** time saved, reply rates or revenue. Those need a real team.
 
 ## Run it
 
+### The n8n version
+
+Needs an n8n instance (I run it with Docker on a small cloud VM), a Salesforce org with the
+[brand-prospector metadata](https://github.com/mmoshabe/brand-prospector/tree/main/salesforce) deployed and a
+connected app for the JWT flow, a Google OAuth client, and an Anthropic API key. Settings are listed in
+[`.env.example`](.env.example).
+
 ```bash
 uv sync
-uv run pytest            # 16 offline tests, no API key needed
-cp .env.example .env     # add ANTHROPIC_API_KEY to run the drafting step
-scripts/demo.sh          # the full scenario; the two draft steps cost a few cents
+uv run pytest                                   # offline: the workflows' wiring and code nodes, no API calls
+uv run python n8n/deploy.py                     # create credentials if missing, build and install (inactive)
+# in the n8n editor: open the Google credential and click Connect (once)
+uv run python n8n/deploy.py --on "0: create" && uv run python n8n/deploy.py --run setup   # demo inbox sheet
+uv run python n8n/deploy.py --on "3: draft"     # switch a workflow on (or use the toggle in n8n)
+uv run python n8n/deploy.py --last "3: draft"   # what the latest run did, step by step
 ```
+
+Workflows are generated from [`n8n/build_workflows.py`](n8n/build_workflows.py) (one place for the shared criteria,
+models and schedules) and installed through n8n's public API over an SSH tunnel, so nothing is clicked together by
+hand and every change is reviewable in git.
+
+### The Python prototype
+
+The first version, in [`src/`](src/), proves the same logic with no services: SQLite stands in for the CRM, and
+drafts are written as Outlook `.eml` files marked unsent (plus an optional Microsoft Graph route).
+
+```bash
+uv run pytest tests/test_hub.py   # 16 offline tests
+cp .env.example .env              # add ANTHROPIC_API_KEY to run the drafting step
+scripts/demo.sh                   # the full scenario; the two draft steps cost a few cents
+```
+
+## Repository
+
+| Path | What |
+|---|---|
+| `n8n/build_workflows.py` | Builds the five n8n workflows (setup + four) as JSON |
+| `n8n/deploy.py` | Creates credentials, installs, switches workflows on/off, triggers runs, shows the last run |
+| `n8n/js_draft_check.js` | The draft checks, shared by the workflows |
+| `tests/test_n8n_workflows.py` | Wiring checks, "never sends" check, and the code nodes run under Node with stubbed inputs |
+| `src/outreach_hub/` | The Python prototype |
+| [`EVIDENCE.md`](EVIDENCE.md) | Problem, what I built, how I tested it, results and limits |
+| [`WALKTHROUGH.md`](WALKTHROUGH.md) | The 5-minute demo script |
 
 ## What I would confirm with a real team first
 
-- Where the shared list should live (the existing CRM, if there is one) and who owns each record.
 - The real signals and weights, agreed with the salespeople whose agents they replace.
-- Which enrichment tools are licensed, and the rules for storing executive contact details in each market.
-- How replies are logged: by hand at first, then automatically from Outlook once the process is agreed.
+- Where the shared list should live (the existing CRM) and who owns each record.
+- Which enrichment tools are licensed, and the rules for storing executive contact details in each market
+  (GDPR in the EU and UK, CAN-SPAM in the US, the Spam Act and Privacy Act in Australia, POPIA in South Africa).
+- The mailbox (Outlook or Gmail) and who must approve each draft before it is sent.

@@ -156,7 +156,7 @@ def main() -> int:
             activate_one(api, "Outreach hub", on=False)
             return 0
         ensure_credentials(api, env)
-        ensure_google(api, read_env(), ROOT.parent / 'booking-assistant' / '.env')
+        ensure_google(api, read_env(), Path(os.path.expanduser(read_env().get('GOOGLE_CLIENT_ENV', str(ROOT / '.env')))))
         install(api, a.activate)
         if a.webhooks_only:
             activate_one(api, "Outreach hub")
