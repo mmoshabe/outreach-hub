@@ -66,7 +66,7 @@ confirmed only one brand because a 6-search limit was too low, and Claude said s
 searches). Contacts imported with the non-decision-maker and a duplicate skipped; Claim Brand opened the deal; two
 drafts reached Gmail Drafts and passed the checks ($0.01). The first run also surfaced a silent failure: Salesforce's
 composite API returned 200 while rejecting a field, so the deal stayed "Requested" and would have been drafted again.
-Every composite step now fails the run loudly, with a test. `uv run pytest` covers the workflows' code offline.
+Every composite step now fails the run loudly, with a test. Sending a draft closed its Salesforce task as Sent; a reply from another mailbox was classified Interested, recorded on the activity, and gave the rep a high-priority follow-up task. Claude also flagged that the reply was signed by the sender, not the contact (it was a test reply), and suggested checking it before booking. `uv run pytest` covers the workflows' code offline.
 
 ```bash
 uv run python n8n/deploy.py            # create credentials if missing, build and install (inactive)
