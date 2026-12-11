@@ -49,6 +49,8 @@ Write the email so it reads like a thoughtful note, not a sales email:
 - Address the recipient by first name. 80-150 words. Sign off with the sender's name and team.
 - Use only the facts listed. No numbers that are not in the facts, the property description or the ask, no superlatives,
   no placeholders like [Name], no links.
+- Don't assume anything about the recipient personally (for example that they are the newly appointed executive a
+  fact mentions) unless the fact names them. Say nothing about the property beyond its description.
 - angle is the signal key of the fact you lead with; facts_used lists the ids of every fact you mention."""
 
 
