@@ -1,5 +1,7 @@
 # Outreach portal
 
+**Live demo:** https://outreach-hub-portal.vercel.app (fictional contacts; access code on request)
+
 One screen for the sales team, built **on top of the tools already connected**: it reads and writes Salesforce
 (the single record) and starts the existing n8n workflows. It has no database of its own, so there is still only
 one place where prospecting data lives.
