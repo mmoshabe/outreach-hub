@@ -71,7 +71,16 @@ CLAUDE_HEADERS = {"parameters": [
     {"name": "anthropic-version", "value": "2026-10-21"},
     {"name": "anthropic-beta", "value": "server-side-fallback-2026-07-01"},
     {"name": "content-type", "value": "application/json"}]}
-JS_CFG = "const CFG = " + json.dumps(CFG) + ";\n"
+# Defaults live here; the team edits the live values in the portal (Settings), stored in Salesforce as
+# Outreach_Setting__c "default". Every run loads them first, so a change applies from the next run.
+JS_CFG = ("const CFG = (() => {\n  const d = " + json.dumps(CFG) + ";\n"
+          "  let s = {};\n"
+          "  try { s = JSON.parse((($('Load settings').first().json.records || [])[0] || {}).Config_JSON__c || '{}'); } catch (e) { s = {}; }\n"
+          "  return { ...d, ...s, models: d.models, property: { ...d.property, ...(s.property || {}), name: d.property.name },\n"
+          "    discovery: { ...d.discovery, ...(s.discovery || {}) },\n"
+          "    signals: s.signals && Object.keys(s.signals).length ? s.signals : d.signals,\n"
+          "    decision_maker_titles: (s.decision_maker_titles || []).length ? s.decision_maker_titles : d.decision_maker_titles };\n"
+          "})();\n")
 CHECK_LIB = (HERE / "js_draft_check.js").read_text()
 FACTS_LIB = r"""
 // Prospect_Signals__c holds one line per fact: "[signal] text (source URL)"
@@ -149,6 +158,8 @@ def triggers(wf, slug, schedule):
         node(wf, "Run via webhook", "n8n-nodes-base.webhook", 2,
              {"httpMethod": "POST", "path": f"outreach-hub-{slug}", "authentication": "headerAuth", "options": {}},
              [0, 360], credentials=CRED["hook"], webhookId=str(uuid.uuid5(uuid.NAMESPACE_URL, f"outreach-hub/{slug}/hook"))),
+        sf(wf, "Load settings", "GET", "/query", [120, 540],
+           query="SELECT Config_JSON__c FROM Outreach_Setting__c WHERE Name = 'default' LIMIT 1"),
     ]
 
 
@@ -509,7 +520,8 @@ def drafts():
         code(w, "Check needs-fix saved", COMPOSITE_CHECK, [2660, 260]),
     ]
     to = lambda n, i=0: {"node": n, "type": "main", "index": i}
-    c = {t: {"main": [[to("Requested drafts")]]} for t in ("Schedule", "Run now", "Run via webhook")}
+    c = {t: {"main": [[to("Load settings")]]} for t in ("Schedule", "Run now", "Run via webhook")}
+    c["Load settings"] = {"main": [[to("Requested drafts")]]}
     c.update({
         "Requested drafts": {"main": [[to("Only if any")]]},
         "Only if any": {"main": [[to("Decision-makers and recent outreach")]]},
@@ -617,7 +629,8 @@ def replies():
         code(w, "Check Salesforce saved it", COMPOSITE_CHECK, [2220, 180]),
     ]
     to = lambda n: {"node": n, "type": "main", "index": 0}
-    c = {t: {"main": [[to("Open outreach")]]} for t in ("Schedule", "Run now", "Run via webhook")}
+    c = {t: {"main": [[to("Load settings")]]} for t in ("Schedule", "Run now", "Run via webhook")}
+    c["Load settings"] = {"main": [[to("Open outreach")]]}
     c.update({
         "Open outreach": {"main": [[to("One item per thread")]]},
         "One item per thread": {"main": [[to("Gmail: read thread")]]},

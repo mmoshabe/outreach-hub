@@ -60,10 +60,14 @@ Defined as metadata in [brand-prospector/salesforce](https://github.com/mmoshabe
 
 ### The portal
 
-[`portal/`](portal/) is one screen for reps and managers on top of the same tools: the shared brand list with
-**Claim**, each brand's signals, contacts and email history, *My outreach*, a **team view** (who owns what, reply
-outcomes, which opening angle gets replies, duplicate approaches stopped) and *Import now*. It reads and writes
-Salesforce and starts the n8n workflows; it has no database of its own, and Salesforce's rules still apply.
+[`portal/`](portal/) is the front end of the whole system, for people who never open Salesforce or n8n.
+Reps and managers can see and **edit everything** there: brands (add, edit, claim, release, mark not a fit),
+contacts (add, edit, delete, import a CSV with a preview of what will happen), deals (a stage board, details,
+contact roles), notes and tasks, an outreach inbox (drafts, follow-ups, replies, drafts to fix), search, and
+a team view. Managers also reassign brands and change the **targeting criteria** (signals and weights, the
+decision-maker titles, the property pitch), and the n8n workflows load those criteria on every run.
+Everything is read from and written to Salesforce, and Salesforce's validation rules still apply. The portal
+has no database of its own.
 
 ### Outlook instead of Gmail
 

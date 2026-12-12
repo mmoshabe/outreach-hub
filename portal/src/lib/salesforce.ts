@@ -74,3 +74,27 @@ export async function composite(requests: { method: string; url: string; referen
 
 export const soqlString = (s: string) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 export const isId = (s: string) => /^[a-zA-Z0-9]{15,18}$/.test(s);
+
+/** Global search across brands, contacts and deals (Salesforce SOSL). */
+export async function search(term: string) {
+  const clean = term.replace(/[?&|!{}[\]()^~*:\\"'+-]/g, " ").trim();
+  if (clean.length < 2) return [];
+  const r: { searchRecords: { attributes: { type: string }; Id: string; Name: string; [k: string]: unknown }[] } = await sf("GET",
+    `/search?q=${encodeURIComponent(`FIND {${clean}*} IN ALL FIELDS RETURNING ` +
+      "Account(Id, Name, Website_Domain__c, Industry, Sales_Rep__c WHERE Prospect_Score__c != null LIMIT 20), " +
+      "Contact(Id, Name, Title, Email, Account.Name LIMIT 20), " +
+      "Opportunity(Id, Name, StageName, Account.Name WHERE Property__c != null LIMIT 20)")}`);
+  return r.searchRecords;
+}
+
+let describes: Record<string, { at: number; fields: Record<string, string[]> }> = {};
+/** Active picklist values per field, cached for 10 minutes. */
+export async function picklists(object: string): Promise<Record<string, string[]>> {
+  const c = describes[object];
+  if (c && Date.now() - c.at < 600000) return c.fields;
+  const d: { fields: { name: string; picklistValues: { value: string; active: boolean }[] }[] } = await sf("GET", `/sobjects/${object}/describe`);
+  const fields = Object.fromEntries(d.fields.filter((f) => f.picklistValues?.length)
+    .map((f) => [f.name, f.picklistValues.filter((p) => p.active).map((p) => p.value)]));
+  describes = { ...describes, [object]: { at: Date.now(), fields } };
+  return fields;
+}

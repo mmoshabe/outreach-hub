@@ -1,64 +1,231 @@
 "use server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { claim } from "./data";
+import * as D from "./data";
 import { startWorkflow, type Workflow } from "./n8n";
 import { optional } from "./config";
-import { codeMatches, endSession, requireUser, startSession, USERS } from "./session";
-import { isId } from "./salesforce";
+import { codeMatches, endSession, requireUser, startSession, USERS, type User } from "./session";
+import { SalesforceError } from "./salesforce";
+import { parseCsv, type Signal } from "./rules";
+import { loadSettings, saveSettings, type Settings } from "./settings";
 
-const back = (path: string, message: string, ok: boolean) =>
-  `${path}${path.includes("?") ? "&" : "?"}notice=${encodeURIComponent(message)}&ok=${ok ? 1 : 0}`;
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const withNotice = (path: string, message: string, ok: boolean) =>
+  `${path}${path.includes("?") ? "&" : "?"}notice=${encodeURIComponent(message.slice(0, 400))}&ok=${ok ? 1 : 0}`;
+const friendly = (e: unknown) => (e instanceof SalesforceError || e instanceof Error ? e.message : "Something went wrong.")
+  .replace(/^FIELD_CUSTOM_VALIDATION_EXCEPTION:?\s*/, "");
 
+/** Run a change, then go back to the page with a message. Salesforce's own rule messages are shown as they are. */
+async function act(form: FormData, fn: (u: User) => Promise<string | D.Result | void>, opts: { role?: "manager"; to?: string } = {}) {
+  const user = await requireUser();
+  const from = str(form, "from") || "/";
+  if (opts.role && user.role !== opts.role) redirect(withNotice(from, "Only a manager can do that.", false));
+  let msg = "Saved.", ok = true, to = from;
+  try {
+    const r = await fn(user);
+    if (typeof r === "string") msg = r;
+    else if (r) { msg = r.message; ok = r.ok; }
+    if (ok && opts.to) to = opts.to;
+  } catch (e) { msg = friendly(e); ok = false; }
+  revalidatePath("/", "layout");
+  redirect(withNotice(to, msg, ok));
+}
+
+/* auth */
 export async function login(form: FormData) {
-  const user = String(form.get("user") || ""), code = String(form.get("code") || "");
+  const user = str(form, "user"), code = str(form, "code");
   if (!USERS.some((u) => u.id === user) || !codeMatches(code)) redirect("/login?error=1");
   await startSession(user);
   redirect("/");
 }
+export async function logout() { await endSession(); redirect("/login"); }
 
-export async function logout() {
-  await endSession();
-  redirect("/login");
+/* brands */
+function brandInput(f: FormData): D.BrandInput {
+  const signals: Signal[] = f.getAll("sig_type").map((t, i) => ({
+    signal: String(t), text: String(f.getAll("sig_text")[i] ?? ""), url: String(f.getAll("sig_url")[i] ?? "") }));
+  return { name: str(f, "name"), website: str(f, "website"), industry: str(f, "industry"), city: str(f, "city"), country: str(f, "country"),
+    employees: str(f, "employees"), description: str(f, "description"), signals, status: str(f, "status") || undefined };
 }
-
-export async function claimBrand(form: FormData) {
+export async function createBrandAction(form: FormData) {
   const user = await requireUser();
-  const id = String(form.get("id") || "");
-  const from = String(form.get("from") || "/");
-  if (!isId(id)) redirect(back(from, "Brand not found.", false));
-  let result;
-  try {
-    result = await claim(user, id);
-  } catch (e) {
-    // Salesforce's own validation rules are the backstop: their message is shown as is.
-    result = { ok: false, message: e instanceof Error ? e.message : "Salesforce refused the claim." };
-  }
-  if (result.ok) {
-    try { await startWorkflow("drafts"); result.message = result.message.replace("within 5 minutes", "in about a minute"); } catch { /* the 5-minute schedule picks it up */ }
-  }
+  let id = "", err = "";
+  try { id = await D.createBrand(brandInput(form), user); } catch (e) { err = friendly(e); }
+  if (err) redirect(withNotice("/brands/new", err, false));
   revalidatePath("/", "layout");
-  redirect(back(from, result.message, result.ok));
+  redirect(withNotice(`/brands/${id}`, "Brand added to the shared list.", true));
+}
+export async function updateBrandAction(form: FormData) {
+  await act(form, async () => { await D.updateBrand(str(form, "id"), brandInput(form)); return "Brand saved. Score recalculated from its signals."; });
+}
+export async function claimAction(form: FormData) {
+  await act(form, async (u) => {
+    const r = await D.claimBrand(u, str(form, "id"));
+    if (r.ok) try { await startWorkflow("drafts"); } catch { /* the 5-minute schedule picks it up */ }
+    return r;
+  });
+}
+export async function releaseAction(form: FormData) { await act(form, (u) => D.releaseBrand(u, str(form, "id"))); }
+export async function reassignAction(form: FormData) {
+  await act(form, async (u) => {
+    const r = await D.reassignBrand(u, str(form, "id"), str(form, "rep"));
+    if (r.ok) try { await startWorkflow("drafts"); } catch { /* scheduled run */ }
+    return r;
+  }, { role: "manager" });
+}
+export async function brandStatusAction(form: FormData) {
+  await act(form, async (u) => { await D.setBrandStatus(str(form, "id"), str(form, "status"), u); return `Marked as ${str(form, "status")}.`; });
+}
+export async function deleteBrandAction(form: FormData) {
+  await act(form, async () => { await D.deleteBrand(str(form, "id")); return "Brand deleted (it is in Salesforce's recycle bin for 15 days)."; }, { role: "manager", to: "/brands" });
+}
+export async function draftNowAction(form: FormData) {
+  await act(form, async () => {
+    const r = await D.requestDrafts(str(form, "id"));
+    if (!r.ok) return r;
+    await startWorkflow("drafts");
+    return "Drafting started: drafts appear in the owner's mailbox within a minute or two.";
+  });
 }
 
-const LABELS: Record<Workflow, string> = {
-  discover: "Brand discovery started: new brands appear here in 2–4 minutes.",
-  contacts: "Import started: new decision-makers appear on their brands within a minute.",
-  drafts: "Drafting started: drafts appear in the mailbox within a minute.",
+/* contacts */
+const contactInput = (f: FormData): D.ContactInput => ({ first: str(f, "first"), last: str(f, "last"), title: str(f, "title"),
+  email: str(f, "email"), phone: str(f, "phone"), mobile: str(f, "mobile"), accountId: str(f, "accountId"), description: str(f, "description") });
+export async function createContactAction(form: FormData) {
+  await act(form, async () => { await D.createContact(contactInput(form)); return "Contact added."; });
+}
+export async function updateContactAction(form: FormData) {
+  await act(form, async () => { await D.updateContact(str(form, "id"), contactInput(form)); return "Contact saved."; });
+}
+export async function deleteContactAction(form: FormData) {
+  await act(form, async () => { await D.deleteContact(str(form, "id")); return "Contact deleted."; }, { to: str(form, "after") || "/contacts" });
+}
+
+/* import */
+export type PreviewState = { rows?: D.ImportRow[]; error?: string; done?: { saved: number; errors: string[] } };
+export async function previewImportAction(_: PreviewState, form: FormData): Promise<PreviewState> {
+  await requireUser();
+  try {
+    const { header, rows } = parseCsv(str(form, "csv"));
+    if (!rows.length) return { error: "Paste or upload a file with a header row and at least one contact." };
+    if (rows.length > 2000) return { error: "Import up to 2,000 rows at a time." };
+    return { rows: await D.previewImport(header, rows) };
+  } catch (e) { return { error: friendly(e) }; }
+}
+export async function runImportAction(_: PreviewState, form: FormData): Promise<PreviewState> {
+  const user = await requireUser();
+  try {
+    const rows = JSON.parse(str(form, "rows")) as D.ImportRow[];
+    const done = await D.runImport(rows, user);
+    revalidatePath("/", "layout");
+    return { done, rows };
+  } catch (e) { return { error: friendly(e) }; }
+}
+
+/* deals */
+export async function updateDealAction(form: FormData) {
+  await act(form, async () => {
+    await D.updateDeal(str(form, "id"), { name: str(form, "name"), stage: str(form, "stage"), amount: str(form, "amount"),
+      close: str(form, "close"), tier: str(form, "tier"), next: str(form, "next"), description: str(form, "description") });
+    return "Deal saved.";
+  });
+}
+export async function moveDealAction(form: FormData) {
+  await act(form, async () => { await D.moveDeal(str(form, "id"), str(form, "stage")); return `Moved to ${str(form, "stage")}.`; });
+}
+export async function addRoleAction(form: FormData) {
+  await act(form, async () => { await D.addContactRole(str(form, "id"), str(form, "contactId"), str(form, "role")); return "Contact added to the deal."; });
+}
+export async function removeRoleAction(form: FormData) {
+  await act(form, async () => { await D.removeContactRole(str(form, "roleId")); return "Removed from the deal."; });
+}
+
+/* tasks, notes */
+export async function createTaskAction(form: FormData) {
+  await act(form, async (u) => {
+    await D.createTask(u, { subject: str(form, "subject"), due: str(form, "due"), priority: str(form, "priority"),
+      whatId: str(form, "whatId"), whoId: str(form, "whoId"), description: str(form, "description") });
+    return "Task added.";
+  });
+}
+export async function completeTaskAction(form: FormData) {
+  await act(form, async () => {
+    const done = str(form, "done") === "1";
+    await D.updateTask(str(form, "id"), { Status: done ? "Completed" : "Not Started" });
+    return done ? "Done." : "Reopened.";
+  });
+}
+export async function updateTaskAction(form: FormData) {
+  await act(form, async () => {
+    await D.updateTask(str(form, "id"), { Subject: str(form, "subject").slice(0, 255), ActivityDate: str(form, "due") || null,
+      Priority: str(form, "priority") || "Normal", Description: str(form, "description") || null });
+    return "Task saved.";
+  });
+}
+export async function deleteTaskAction(form: FormData) {
+  await act(form, async () => { await D.deleteTask(str(form, "id")); return "Deleted."; });
+}
+export async function setOutcomeAction(form: FormData) {
+  await act(form, async () => { await D.updateTask(str(form, "id"), { Reply_Outcome__c: str(form, "outcome") }); return "Outcome updated."; });
+}
+export async function addNoteAction(form: FormData) {
+  await act(form, async (u) => { await D.addNote(u, { whatId: str(form, "whatId"), whoId: str(form, "whoId"), text: str(form, "text") }); return "Note added."; });
+}
+export async function redraftAction(form: FormData) {
+  await act(form, async () => {
+    const r = await D.redraft(str(form, "id"));
+    if (r.ok) try { await startWorkflow("drafts"); } catch { /* scheduled */ }
+    return r;
+  });
+}
+
+/* settings */
+export async function saveSettingsAction(form: FormData) {
+  await act(form, async (u) => {
+    const keys = form.getAll("sig_key").map((k) => String(k).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""));
+    const signals: Settings["signals"] = {};
+    keys.forEach((k, i) => {
+      const label = String(form.getAll("sig_label")[i] ?? "").trim();
+      if (k && label) signals[k] = { label, weight: Math.max(0, Math.min(10, Number(form.getAll("sig_weight")[i]) || 0)) };
+    });
+    if (!Object.keys(signals).length) throw new Error("Keep at least one signal.");
+    const titles = str(form, "titles").split("\n").map((t) => t.trim().toLowerCase()).filter(Boolean);
+    if (!titles.length) throw new Error("Keep at least one decision-maker title.");
+    const cur = await loadSettings();
+    const num = (k: string, lo: number, hi: number, d: number) => { const v = Number(str(form, k)); return isFinite(v) && str(form, k) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
+    await saveSettings({
+      property: { name: cur.property.name, summary: str(form, "summary").trim() || cur.property.summary, ask: str(form, "ask").trim() || cur.property.ask,
+        existing_partner_categories: str(form, "partners").split(",").map((p) => p.trim().toLowerCase()).filter(Boolean) },
+      signals, shortlist_min_score: num("min_score", 0, 50, cur.shortlist_min_score), decision_maker_titles: [...new Set(titles)],
+      discovery: { brands: num("brands", 1, 10, cur.discovery.brands), max_searches: num("searches", 1, 20, cur.discovery.max_searches) },
+      drafts_per_run: num("drafts", 1, 10, cur.drafts_per_run),
+    }, u.name);
+    const n = str(form, "rescore") === "1" ? await D.rescoreAll() : -1;
+    return `Settings saved. The automations use them from their next run.${n >= 0 ? ` ${n} brand score(s) updated.` : ""}`;
+  }, { role: "manager" });
+}
+
+/* automations */
+const STARTED: Record<Workflow, string> = {
+  discover: "Brand discovery started: new brands appear in 2–4 minutes.",
+  contacts: "Import from the inbox sheet started: results appear within a minute.",
+  drafts: "Drafting started: drafts appear in mailboxes within a minute or two.",
   replies: "Checking mailboxes for sends and replies: results appear within a minute.",
 };
-
-export async function runWorkflow(form: FormData) {
-  const user = await requireUser();
-  const w = String(form.get("workflow")) as Workflow;
-  const from = String(form.get("from") || "/");
-  if (!(w in LABELS)) redirect(back(from, "Unknown workflow.", false));
-  if (w === "discover" && (user.role !== "manager" || optional("ALLOW_DISCOVERY") !== "true"))
-    redirect(back(from, "Discovery is switched off in this demo (each run costs $0.50–2 in AI usage).", false));
-  try {
+export async function runWorkflowAction(form: FormData) {
+  await act(form, async (u) => {
+    const w = str(form, "workflow") as Workflow;
+    if (!(w in STARTED)) throw new Error("Unknown automation.");
+    if (w === "discover" && (u.role !== "manager" || optional("ALLOW_DISCOVERY") !== "true"))
+      throw new Error("Discovery is switched off in this demo: each run costs $0.50–2 in AI usage.");
     await startWorkflow(w);
-  } catch (e) {
-    redirect(back(from, e instanceof Error ? e.message : "The workflow didn't start.", false));
-  }
-  redirect(back(from, LABELS[w], true));
+    return STARTED[w];
+  });
 }
+
+export async function searchAction(form: FormData) {
+  await requireUser();
+  const term = str(form, "q").trim();
+  redirect(term ? `/search?q=${encodeURIComponent(term)}` : "/");
+}
+

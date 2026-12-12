@@ -2,21 +2,29 @@
 
 **Live demo:** https://outreach-hub-portal.vercel.app (fictional contacts; access code on request)
 
-One screen for the sales team, built **on top of the tools already connected**: it reads and writes Salesforce
-(the single record) and starts the existing n8n workflows. It has no database of its own, so there is still only
-one place where prospecting data lives.
+The front end of the whole outreach system, built for people who never open Salesforce, n8n or a spreadsheet.
+It reads and writes Salesforce (the single record) and starts the existing n8n workflows. It has no database of
+its own, so prospecting data still lives in one place.
 
-| Page | Who | What |
-|---|---|---|
-| **Brands** | Everyone | The shared list: score, signals with source links, contacts, owner. Filter by free to claim / mine. **Claim** applies the same rules as Salesforce's Claim Brand button: a second rep is told who has the brand and since when, and the stopped attempt is recorded |
-| **Brand** | Everyone | Why this brand, why now (sourced signals), decision-makers, the deal, and every draft, send and reply with its text. **Draft now** / **Check replies** start the n8n workflows instead of waiting for the schedule |
-| **My outreach** | Reps (managers see all) | Drafts waiting in the mailbox, follow-ups after replies (high priority when interested), sent and replied |
-| **Team view** | Managers | Brands claimed, emails sent, replies, interested, duplicate approaches stopped; by rep; **which opening angle gets replies**; reply outcomes |
-| **Import contacts** | Everyone | How enrichment exports reach Salesforce, a link to the inbox sheet, and **Import now** |
+| Page | What you can do |
+|---|---|
+| **Home** | Your numbers, what needs you today (tasks you can tick off), latest replies, free brands to claim, your pipeline |
+| **Brands** | The shared list. Search, filter by owner, signal or score, sort, and page. **Add a brand** found by hand, with its sourced signals |
+| **Brand** | Overview (why this brand, why now, with sources), people, the deal and all activity. **Edit** any detail or signal. **Claim**, **Draft emails now**, **Release**, **Not a fit**. Notes and tasks. Ownership history. Managers can also **Assign** and **Delete** |
+| **Contacts** | Everyone at every brand, with when they were last contacted. Add, edit or delete. Filter to decision-makers |
+| **Import** | Upload or paste a CSV from any enrichment tool. The preview shows what will happen to each row (new, update, or skipped with the reason: not a decision-maker, duplicate, unknown brand), then the import saves it |
+| **Deals** | A board by stage. Move a deal and edit value, tier, close date and next step. Add people with their role. Salesforce's stage rules are shown in plain words when they block a move |
+| **Outreach inbox** | Follow-ups, drafts waiting in the mailbox, sent emails waiting for a reply, replies (correct the AI's outcome), and drafts that need fixing (write a new one or dismiss) |
+| **Tasks** | Overdue, today, coming up. Add, edit, complete, delete |
+| **Search** | Brands, people and deals from the header on every page |
+| **Team view** (managers) | Who owns what, emails, replies and interest by rep, which opening angle gets replies, duplicate approaches stopped |
+| **Targeting criteria** (managers; reps can read it) | Signals and their weights, the shortlist score, decision-maker titles and the property pitch. Saved in Salesforce, and the n8n workflows load them on every run. Re-scoring every brand is optional |
+| **Automations** | What runs and when, the last runs, and buttons to run imports, drafts or reply checks now |
 
-**Rules stay in Salesforce.** Claiming writes the same fields as the Salesforce flow, and Salesforce's validation
-rules (one rep per brand within 60 days, no claims on partner conflicts) still apply, so the portal can't bypass
-them. Nothing is ever sent from the portal: drafts wait in the rep's mailbox.
+**Rules stay in Salesforce.** Claiming writes the same fields as the Salesforce flow, and its validation rules
+(one rep per brand within 60 days, no claims on partner conflicts, stage requirements) still apply, so the
+portal can't bypass them. A manager's reassignment clears the owner first so it passes the one-rep rule. Deletes
+go to Salesforce's recycle bin. Nothing is ever sent from the portal: drafts wait in the rep's mailbox.
 
 **Sign-in (demo).** Fictional users (Sam, Priya and Mosh as reps, plus a sales manager) and one shared access
 code; the session is a signed, HttpOnly cookie. For a real team this would be the company's single sign-on, with

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { login } from "@/lib/actions";
 import { currentUser, USERS } from "@/lib/session";
-import { Submit } from "@/components/submit";
+import { Submit } from "@/components/client";
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await currentUser()) redirect("/");

@@ -1,87 +1,154 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { Signal } from "@/lib/data";
+import type { Task } from "@/lib/data";
+
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 export function Notice({ text, ok }: { text?: string; ok?: string }) {
   if (!text) return null;
   const good = ok === "1";
   return (
-    <div role="status" className={`mb-6 rounded-lg border px-4 py-3 text-sm ${good ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
-      {good ? "✓ " : ""}{text}
+    <div role="status" className={cx("mb-5 flex items-start gap-2 rounded-lg border px-4 py-3 text-sm",
+      good ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900")}>
+      <span aria-hidden>{good ? "✓" : "!"}</span><span>{text}</span>
     </div>
   );
 }
 
-const TONES: Record<string, string> = {
+const TONES = {
   green: "bg-emerald-50 text-emerald-800 ring-emerald-200", amber: "bg-amber-50 text-amber-800 ring-amber-200",
   blue: "bg-sky-50 text-sky-800 ring-sky-200", grey: "bg-slate-100 text-slate-700 ring-slate-200",
   red: "bg-rose-50 text-rose-800 ring-rose-200", violet: "bg-violet-50 text-violet-800 ring-violet-200",
+  indigo: "bg-indigo-50 text-indigo-800 ring-indigo-200",
 };
-export function Badge({ children, tone = "grey" }: { children: ReactNode; tone?: keyof typeof TONES }) {
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TONES[tone]}`}>{children}</span>;
+export type Tone = keyof typeof TONES;
+export function Badge({ children, tone = "grey", title }: { children: ReactNode; tone?: Tone; title?: string }) {
+  return <span title={title} className={cx("inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", TONES[tone])}>{children}</span>;
 }
 
-export const SIGNAL_LABELS: Record<string, string> = {
-  us_expansion: "US expansion", ipo: "Going public", funding: "Raised money", growth: "Fast growth", marketing_push: "Marketing push",
-};
-
-export function SignalList({ signals }: { signals: Signal[] }) {
-  return (
-    <ul className="space-y-2">
-      {signals.map((s, i) => (
-        <li key={i} className="flex gap-3 text-sm">
-          <span className="shrink-0"><Badge tone="violet">{SIGNAL_LABELS[s.signal] ?? s.signal}</Badge></span>
-          <span className="text-slate-700">
-            {s.text}{" "}
-            {s.url && <a href={s.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline-offset-2 hover:underline">source ↗</a>}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function Score({ value }: { value: number | null }) {
+export function Score({ value, size = "md" }: { value: number | null; size?: "md" | "lg" }) {
   const v = value ?? 0;
   const tone = v >= 7 ? "bg-emerald-600" : v >= 5 ? "bg-amber-500" : "bg-slate-400";
-  return <span className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold text-white ${tone}`}>{value ?? "–"}</span>;
+  return <span title="Prospect score" className={cx("inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white", tone, size === "lg" ? "h-12 w-12 text-lg" : "h-8 w-8 text-sm")}>{value ?? "–"}</span>;
 }
 
-export function Card({ title, children, action }: { title?: string; children: ReactNode; action?: ReactNode }) {
+export function Card({ title, children, action, className, pad = true }: { title?: ReactNode; children: ReactNode; action?: ReactNode; className?: string; pad?: boolean }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      {(title || action) && <div className="mb-4 flex items-center justify-between gap-4">{title && <h2 className="font-semibold text-slate-900">{title}</h2>}{action}</div>}
-      {children}
+    <section className={cx("rounded-xl border border-slate-200 bg-white shadow-sm", className)}>
+      {(title || action) && <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3">{title && <h2 className="font-semibold text-slate-900">{title}</h2>}{action}</div>}
+      <div className={pad ? "p-5" : ""}>{children}</div>
     </section>
   );
 }
 
-export function PageHead({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
+export function PageHead({ title, sub, children, back }: { title: ReactNode; sub?: ReactNode; children?: ReactNode; back?: { href: string; label: string } }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>{sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}</div>
-      {children}
+    <div className="mb-6">
+      {back && <Link href={back.href} className="mb-2 inline-block text-sm text-slate-500 hover:text-slate-800">← {back.label}</Link>}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>{sub && <div className="mt-1 text-sm text-slate-500">{sub}</div>}</div>
+        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      </div>
     </div>
   );
 }
 
-export function Tabs({ items, active }: { items: { href: string; label: string; key: string }[]; active: string }) {
+export function Stat({ label, value, hint, href }: { label: string; value: ReactNode; hint?: string; href?: string }) {
+  const body = (
+    <div className="h-full rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300">
+      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{value}</div>
+      {hint && <div className="mt-0.5 text-xs text-slate-400">{hint}</div>}
+    </div>
+  );
+  return href ? <Link href={href}>{body}</Link> : body;
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">{children}</div>;
+}
+
+export function Tabs({ items, active }: { items: { href: string; label: ReactNode; key: string }[]; active: string }) {
   return (
-    <div className="mb-4 flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
+    <div className="mb-5 flex flex-wrap gap-1 border-b border-slate-200 text-sm">
       {items.map((t) => (
-        <Link key={t.key} href={t.href} className={`rounded-md px-3 py-1.5 ${t.key === active ? "bg-white font-medium text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{t.label}</Link>
+        <Link key={t.key} href={t.href} className={cx("-mb-px border-b-2 px-3 py-2", t.key === active ? "border-indigo-600 font-medium text-indigo-700" : "border-transparent text-slate-600 hover:text-slate-900")}>{t.label}</Link>
       ))}
     </div>
   );
 }
 
-export const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–");
-
-export function statusOf(t: { Outreach_Status__c: string | null; Reply_Outcome__c: string | null; Subject: string; Status: string }) {
-  if (t.Outreach_Status__c === "Replied") return { label: `Replied: ${t.Reply_Outcome__c ?? "?"}`, tone: t.Reply_Outcome__c === "Interested" ? "green" : "blue" } as const;
-  if (t.Outreach_Status__c === "Sent") return { label: "Sent, waiting", tone: "grey" } as const;
-  if (t.Outreach_Status__c === "Drafted") return { label: "Draft in mailbox", tone: "amber" } as const;
-  if (t.Subject.startsWith("Reply from")) return { label: t.Status === "Completed" ? "Follow-up done" : "Follow up", tone: t.Status === "Completed" ? "grey" : "green" } as const;
-  if (/failed its checks|not possible/.test(t.Subject)) return { label: "Needs fix", tone: "red" } as const;
-  return { label: t.Status, tone: "grey" } as const;
+export function Pager({ page, pages, href }: { page: number; pages: number; href: (p: number) => string }) {
+  if (pages <= 1) return null;
+  return (
+    <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
+      <span>Page {page} of {pages}</span>
+      <div className="flex gap-2">
+        {page > 1 && <Link className="rounded-md border border-slate-300 bg-white px-3 py-1.5 hover:bg-slate-50" href={href(page - 1)}>Previous</Link>}
+        {page < pages && <Link className="rounded-md border border-slate-300 bg-white px-3 py-1.5 hover:bg-slate-50" href={href(page + 1)}>Next</Link>}
+      </div>
+    </div>
+  );
 }
+
+export const inputCls = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+
+export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
+  return (
+    <label className={cx("block text-sm", className)}>
+      <span className="mb-1 block font-medium text-slate-700">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+    </label>
+  );
+}
+
+export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={cx(inputCls, props.className)} />;
+}
+export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea rows={4} {...props} className={cx(inputCls, props.className)} />;
+}
+export function Select({ options, placeholder, ...props }: React.SelectHTMLAttributes<HTMLSelectElement> & { options: (string | { value: string; label: string })[]; placeholder?: string }) {
+  return (
+    <select {...props} className={cx(inputCls, props.className)}>
+      {placeholder !== undefined && <option value="">{placeholder}</option>}
+      {options.map((o) => typeof o === "string" ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  );
+}
+
+export function LinkButton({ href, children, variant = "secondary" }: { href: string; children: ReactNode; variant?: "primary" | "secondary" }) {
+  return <Link href={href} className={cx("inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium shadow-sm transition",
+    variant === "primary" ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{children}</Link>;
+}
+
+export function Hidden({ values }: { values: Record<string, string | undefined | null> }) {
+  return <>{Object.entries(values).map(([k, v]) => <input key={k} type="hidden" name={k} value={v ?? ""} />)}</>;
+}
+
+export const fmtDate = (d: string | null | undefined) => (d ? new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–");
+export const fmtMoney = (n: number | null | undefined) => (n == null ? "–" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n));
+export const ago = (d: string | null | undefined) => {
+  if (!d) return "never";
+  const m = Math.round((Date.now() - Date.parse(d)) / 60000);
+  if (m < 60) return `${Math.max(1, m)} min ago`;
+  if (m < 1440) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 1440)} days ago`;
+};
+
+const SHORT: Record<string, string> = { us_expansion: "US expansion", ipo: "Going public", funding: "Raised money", global_growth: "Global growth", marketing_push: "Marketing push" };
+export const signalShort = (k: string) => SHORT[k] ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+export function statusOf(t: Pick<Task, "Outreach_Status__c" | "Reply_Outcome__c" | "Subject" | "Status">): { label: string; tone: Tone } {
+  if (t.Outreach_Status__c === "Replied") return { label: `Replied: ${t.Reply_Outcome__c ?? "?"}`, tone: t.Reply_Outcome__c === "Interested" ? "green" : "blue" };
+  if (t.Outreach_Status__c === "Sent") return { label: "Sent, waiting", tone: "grey" };
+  if (t.Outreach_Status__c === "Drafted") return { label: "Draft in mailbox", tone: "amber" };
+  if (t.Subject.startsWith("Reply from")) return t.Status === "Completed" ? { label: "Follow-up done", tone: "grey" } : { label: "Follow up", tone: "green" };
+  if (t.Subject.startsWith("AI draft")) return t.Status === "Completed" ? { label: "Fixed", tone: "grey" } : { label: "Needs fix", tone: "red" };
+  if (t.Subject.startsWith("Note: ")) return { label: "Note", tone: "violet" };
+  if (t.Subject.startsWith("Duplicate approach stopped")) return { label: "Duplicate stopped", tone: "red" };
+  return t.Status === "Completed" ? { label: "Done", tone: "grey" } : { label: "To do", tone: "indigo" };
+}
+
+export const gmailLink = (threadId: string | null) => (threadId ? `https://mail.google.com/mail/u/0/#all/${threadId}` : null);
