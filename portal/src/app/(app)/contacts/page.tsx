@@ -26,18 +26,18 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
         <Submit variant="secondary" pendingText="…">Filter</Submit>
       </form>
       <div className="mb-2 text-sm text-ash-500">{res.total} contact{res.total === 1 ? "" : "s"}</div>
-      <div className="overflow-x-auto rounded-xl border border-ash-200 bg-white">
+      <div className="overflow-x-auto rounded-3xl bg-ash-100 px-2">
         <table className="w-full text-sm">
-          <thead className="bg-ash-50 text-left text-xs text-ash-500"><tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Title</th><th className="px-4 py-3">Brand</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Outreach</th></tr></thead>
-          <tbody className="divide-y divide-ash-100">
+          <thead className="text-left text-[13px] text-ash-500"><tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Title</th><th className="px-4 py-3">Brand</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Outreach</th></tr></thead>
+          <tbody className="divide-y divide-ash-200/80">
             {res.rows.map((c) => {
               const last = res.last[c.Id];
               return (
-                <tr key={c.Id} className="hover:bg-ash-50/70">
-                  <td className="px-4 py-3"><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-turf-700">{c.Name}</Link></td>
+                <tr key={c.Id} className="transition-colors hover:bg-white/70">
+                  <td className="px-4 py-3"><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-ink-700">{c.Name}</Link></td>
                   <td className="px-4 py-3">{c.Title ?? "—"} {isDecisionMaker(c.Title, res.titles) && <Badge tone="green">DM</Badge>}</td>
-                  <td className="px-4 py-3">{c.Account ? <Link href={`/brands/${c.Account.Id}`} className="hover:text-turf-700">{c.Account.Name}</Link> : "—"}</td>
-                  <td className="px-4 py-3">{c.Email ? <a href={`mailto:${c.Email}`} className="inline-flex items-center gap-1 text-turf-600 hover:underline"><Mail size={13} />{c.Email}</a> : "—"}</td>
+                  <td className="px-4 py-3">{c.Account ? <Link href={`/brands/${c.Account.Id}`} className="hover:text-ink-700">{c.Account.Name}</Link> : "—"}</td>
+                  <td className="px-4 py-3">{c.Email ? <a href={`mailto:${c.Email}`} className="inline-flex items-center gap-1 text-ink-600 hover:underline"><Mail size={13} />{c.Email}</a> : "—"}</td>
                   <td className="px-4 py-3">{last ? <span className="flex items-center gap-2"><Badge tone={statusOf(last).tone}>{statusOf(last).label}</Badge><span className="text-xs text-ash-400">{fmtDate(last.CreatedDate)}</span></span> : <span className="text-ash-400">Not contacted</span>}</td>
                 </tr>
               );

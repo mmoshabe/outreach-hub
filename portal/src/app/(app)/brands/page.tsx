@@ -32,30 +32,30 @@ export default async function Brands({ searchParams }: { searchParams: Promise<S
         <Select name="min" defaultValue={sp.min ?? ""} placeholder="Any score" options={[3, 5, 7, 9].map((n) => ({ value: String(n), label: `Score ${n}+` }))} />
         <Select name="sort" defaultValue={sp.sort ?? "score"} options={[{ value: "score", label: "Highest score" }, { value: "recent", label: "Newest" }, { value: "outreach", label: "Recent outreach" }, { value: "name", label: "Name" }]} />
         <div className="flex gap-2"><Submit variant="secondary" pendingText="…">Filter</Submit>{Object.keys(sp).some((k) => !["notice", "ok", "page"].includes(k)) && <Link href="/brands" className="self-center text-sm text-ash-500 hover:text-ash-800">Clear</Link>}</div>
-        <label className="flex items-center gap-2 text-xs text-ash-500 md:col-span-6"><input type="checkbox" name="status" value="not_a_fit" defaultChecked={sp.status === "not_a_fit"} className="accent-turf-600" />Show only brands marked &quot;not a fit&quot;</label>
+        <label className="flex items-center gap-2 text-xs text-ash-500 md:col-span-6"><input type="checkbox" name="status" value="not_a_fit" defaultChecked={sp.status === "not_a_fit"} className="accent-ash-900" />Show only brands marked &quot;not a fit&quot;</label>
       </form>
       <div className="mb-2 text-sm text-ash-500">{res.total} brand{res.total === 1 ? "" : "s"}</div>
-      <div className="overflow-x-auto rounded-xl border border-ash-200 bg-white">
+      <div className="overflow-x-auto rounded-3xl bg-ash-100 px-2">
         <table className="w-full text-sm">
-          <thead className="bg-ash-50 text-left text-xs text-ash-500">
+          <thead className="text-left text-[13px] text-ash-500">
             <tr><th className="px-4 py-3">Score</th><th className="px-4 py-3">Brand</th><th className="px-4 py-3">Why now</th><th className="px-4 py-3">People</th><th className="px-4 py-3">Approached by</th><th className="whitespace-nowrap px-4 py-3">Last outreach</th><th className="px-4 py-3" /></tr>
           </thead>
-          <tbody className="divide-y divide-ash-100">
+          <tbody className="divide-y divide-ash-200/80">
             {res.rows.map((b) => {
               const who = res.deals[b.Id] ?? [], sig = [...new Set(parseSignals(b.Prospect_Signals__c).map((s) => s.signal))];
               return (
-                <tr key={b.Id} className="hover:bg-ash-50/70">
+                <tr key={b.Id} className="transition-colors hover:bg-white/70">
                   <td className="px-4 py-3"><Score value={b.Prospect_Score__c} /></td>
-                  <td className="px-4 py-3"><Link href={`/brands/${b.Id}`} className="font-medium text-ash-900 hover:text-turf-700">{b.Name}</Link><div className="max-w-60 truncate text-xs text-ash-500">{[b.Website_Domain__c, b.Industry].filter(Boolean).join(" · ")}</div></td>
+                  <td className="px-4 py-3"><Link href={`/brands/${b.Id}`} className="font-medium text-ash-900 hover:text-ink-700">{b.Name}</Link><div className="max-w-60 truncate text-xs text-ash-500">{[b.Website_Domain__c, b.Industry].filter(Boolean).join(" · ")}</div></td>
                   <td className="px-4 py-3"><div className="flex max-w-72 flex-wrap gap-1">{sig.map((s) => <Badge key={s} tone="violet">{signalShort(s)}</Badge>)}</div></td>
                   <td className="px-4 py-3 tabular-nums text-ash-600">{b.Contacts?.totalSize ?? 0}</td>
                   <td className="px-4 py-3"><div className="flex max-w-64 flex-wrap gap-1">{who.length ? who.map((w, i) => <Badge key={i} tone={w.rep === user.rep ? "green" : "blue"}>{w.rep === user.rep ? "You" : w.rep} · {w.client}</Badge>) : <Badge>Nobody yet</Badge>}</div>{b.Research_Status__c === "Not a Fit" && <span className="ml-1"><Badge tone="grey">Not a fit</Badge></span>}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-ash-500">{fmtDate(b.Last_Outreach__c)}</td>
-                  <td className="px-4 py-3 text-right"><Link href={`/brands/${b.Id}`} className="text-turf-600 hover:underline">Open</Link></td>
+                  <td className="px-4 py-3 text-right"><Link href={`/brands/${b.Id}`} className="text-ink-600 hover:underline">Open</Link></td>
                 </tr>
               );
             })}
-            {!res.rows.length && <tr><td colSpan={7} className="px-4 py-12 text-center text-ash-500">No brands match. <Link href="/brands/new" className="text-turf-600 hover:underline">Add one</Link> or clear the filters.</td></tr>}
+            {!res.rows.length && <tr><td colSpan={7} className="px-4 py-12 text-center text-ash-500">No brands match. <Link href="/brands/new" className="text-ink-600 hover:underline">Add one</Link> or clear the filters.</td></tr>}
           </tbody>
         </table>
       </div>

@@ -17,8 +17,8 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         {clients.map((c) => {
           const ds = deals.filter((d) => d.Client__c === c.Id), open = ds.filter((d) => OPEN_STAGES.includes(d.StageName));
           return (
-            <Link key={c.Id} href={`/clients/${c.Id}`} className="rounded-xl border border-ash-200 bg-white p-5 hover:border-turf-300">
-              <div className="flex items-start justify-between gap-2"><div className="font-semibold text-ash-900">{c.Name}</div>
+            <Link key={c.Id} href={`/clients/${c.Id}`} className="rounded-3xl bg-ash-100 p-6 transition-colors hover:bg-ash-200/70">
+              <div className="flex items-start justify-between gap-2"><div className="text-[17px] font-medium text-ash-900">{c.Name}</div>
                 <div className="flex gap-1">{c.Confidential__c && <Badge tone="amber">Confidential</Badge>}{!c.Active__c && <Badge tone="grey">Inactive</Badge>}</div></div>
               <div className="mt-1 text-sm text-ash-500">{[c.Sport__c, c.Region__c].filter(Boolean).join(" · ") || "–"}</div>
               <p className="mt-3 line-clamp-3 text-sm text-ash-600">{c.Pitch__c}</p>

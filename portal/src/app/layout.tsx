@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Barlow_Condensed, Instrument_Sans } from "next/font/google";
+import { Inter, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 
-const sans = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
-const score = Barlow_Condensed({ variable: "--font-barlow", subsets: ["latin"], weight: ["500", "600", "700"] });
+const sans = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const serif = Source_Serif_4({ variable: "--font-serif4", subsets: ["latin"], style: ["normal", "italic"] });
 
 export const metadata: Metadata = {
   title: "Outreach hub",
@@ -13,8 +13,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${sans.variable} ${score.variable}`}>
-      <body className="min-h-screen bg-ash-50 font-sans text-ash-900 antialiased">{children}</body>
+    <html lang="en" className={`${sans.variable} ${serif.variable}`}>
+      <body className="min-h-screen bg-white font-sans text-ash-900 antialiased">{children}</body>
     </html>
   );
 }

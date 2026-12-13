@@ -19,12 +19,12 @@ export default async function Import({ searchParams }: { searchParams: Promise<{
         <div className="space-y-6">
           <Card title="Who counts as a decision-maker">
             <p className="mb-2 text-sm text-ash-600">Titles containing any of these (a manager can change the list in Settings):</p>
-            <div className="flex flex-wrap gap-1.5">{settings.decision_maker_titles.map((t) => <span key={t} className="rounded-md bg-ash-100 px-2 py-0.5 text-xs text-ash-700">{t}</span>)}</div>
+            <div className="flex flex-wrap gap-1.5">{settings.decision_maker_titles.map((t) => <span key={t} className="rounded-full bg-white px-3 py-1 text-[13px] text-ash-700">{t}</span>)}</div>
           </Card>
           <Card title="Shared inbox sheet">
             <p className="mb-3 text-sm text-ash-600">Prefer a spreadsheet? Paste rows into the team&apos;s inbox sheet: it is imported automatically every 15 minutes, and each row gets a status.</p>
             <div className="space-y-2">
-              {sheet && <a href={sheet} target="_blank" rel="noreferrer" className="block rounded-lg border border-ash-300 px-3.5 py-2 text-center text-sm font-medium text-ash-700 hover:bg-ash-50">Open the inbox sheet ↗</a>}
+              {sheet && <a href={sheet} target="_blank" rel="noreferrer" className="block rounded-full border border-ash-900 px-5 py-2 text-center text-[15px] text-ash-900 hover:bg-ash-900/5">Open the inbox sheet ↗</a>}
               <form action={runWorkflowAction} className="[&>button]:w-full"><Hidden values={{ workflow: "contacts", from: "/import" }} /><Submit variant="secondary" pendingText="Starting…">Import from the sheet now</Submit></form>
             </div>
           </Card>

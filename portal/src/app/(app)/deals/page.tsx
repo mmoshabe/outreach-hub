@@ -22,11 +22,11 @@ export default async function Deals({ searchParams }: { searchParams: Promise<{ 
           const col = deals.filter((d) => d.StageName === st);
           return (
             <div key={st} className="w-72 shrink-0">
-              <div className="mb-2 flex items-center justify-between px-1 text-sm"><span className="font-semibold text-ash-700">{st}</span><span className="text-ash-400">{col.length} · {fmtMoney(col.reduce((s, d) => s + (d.Amount ?? 0), 0))}</span></div>
-              <div className="min-h-24 space-y-3 rounded-xl bg-ash-100/70 p-2">
+              <div className="mb-2 flex items-center justify-between px-1 text-sm"><span className="font-medium text-ash-900">{st}</span><span className="text-ash-400">{col.length} · {fmtMoney(col.reduce((s, d) => s + (d.Amount ?? 0), 0))}</span></div>
+              <div className="min-h-24 space-y-3 rounded-3xl bg-ash-100 p-2.5">
                 {col.map((d) => (
-                  <div key={d.Id} className="rounded-lg border border-ash-200 bg-white p-3">
-                    <Link href={`/deals/${d.Id}`} className="block font-medium text-ash-900 hover:text-turf-700">{d.Account?.Name ?? d.Name}</Link>
+                  <div key={d.Id} className="rounded-2xl bg-white p-4">
+                    <Link href={`/deals/${d.Id}`} className="block font-medium text-ash-900 hover:text-ink-700">{d.Account?.Name ?? d.Name}</Link>
                     <div className="mt-1 flex flex-wrap gap-1 text-xs">
                       {d.Sales_Rep__c && <Badge tone={d.Sales_Rep__c === user.rep ? "green" : "blue"}>{d.Sales_Rep__c}</Badge>}{d.Client__r && <Badge>{clientLabel(user, d)}</Badge>}
                       {d.Partnership_Tier__c && <Badge tone="violet">{d.Partnership_Tier__c}</Badge>}
@@ -35,7 +35,7 @@ export default async function Deals({ searchParams }: { searchParams: Promise<{ 
                     <div className="mt-2 text-xs text-ash-500"><span className="font-medium text-ash-700">{d.Amount ? fmtMoney(d.Amount) : "No value yet"}</span><span className="mx-1.5 text-ash-300">/</span>Closes {fmtDate(d.CloseDate)}</div>
                     {d.NextStep && <div className="mt-1 truncate text-xs text-ash-600">Next: {d.NextStep}</div>}
                     <form action={moveDealAction} className="mt-2 flex gap-1"><Hidden values={{ id: d.Id, from }} />
-                      <select name="stage" defaultValue={d.StageName} className="min-w-0 flex-1 rounded-md border border-ash-200 bg-ash-50 px-2 py-1 text-xs">{STAGES.map((s) => <option key={s}>{s}</option>)}</select>
+                      <select name="stage" defaultValue={d.StageName} className="min-w-0 flex-1 rounded-full border border-ash-200 bg-white px-3 py-1 text-xs">{STAGES.map((s) => <option key={s}>{s}</option>)}</select>
                       <Submit variant="secondary" pendingText="…" className="!px-2 !py-1 text-xs">Move</Submit>
                     </form>
                   </div>

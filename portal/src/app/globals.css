@@ -1,43 +1,57 @@
 @import "tailwindcss";
 
-/* Match-day palette: turf for action, chalk for the page, floodlight only for the top score tier. */
+/* Editorial system (after the saved Steep reference): white paper, near-black ink, mist cards,
+   one warm peach accent used sparingly. Serif headlines at regular weight; pill buttons. */
 @theme inline {
-  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-score: var(--font-barlow), var(--font-instrument), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif4), ui-serif, Georgia, serif;
+  --font-score: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  --color-turf-50: #eef6f1;
-  --color-turf-100: #d6eadf;
-  --color-turf-200: #aed5c0;
-  --color-turf-300: #7db99a;
-  --color-turf-400: #4b9a73;
-  --color-turf-500: #2b8058;
-  --color-turf-600: #1d6b47;
-  --color-turf-700: #14513a;
-  --color-turf-800: #103f2d;
-  --color-turf-900: #0c3023;
+  /* ink: actions, links and focus (achromatic) */
+  --color-ink-50: #f2f2f3;
+  --color-ink-100: #e8e9eb;
+  --color-ink-200: #d4d6da;
+  --color-ink-300: #a3a6af;
+  --color-ink-400: #777b86;
+  --color-ink-500: #3d4047;
+  --color-ink-600: #17191c;
+  --color-ink-700: #000000;
+  --color-ink-800: #17191c;
+  --color-ink-900: #000000;
 
-  --color-ash-50: #f6f7f4;
-  --color-ash-100: #eef0ec;
-  --color-ash-200: #e1e5e0;
-  --color-ash-300: #c9cfc8;
-  --color-ash-400: #858e86;
-  --color-ash-500: #646d66;
-  --color-ash-600: #4d5650;
-  --color-ash-700: #39413b;
-  --color-ash-800: #252d28;
-  --color-ash-900: #18211c;
+  /* ash: neutrals from paper to ink */
+  --color-ash-50: #fafafb;
+  --color-ash-100: #f2f2f3;
+  --color-ash-200: #ececec;
+  --color-ash-300: #dcdde0;
+  --color-ash-400: #a3a6af;
+  --color-ash-500: #777b86;
+  --color-ash-600: #5b5f68;
+  --color-ash-700: #3d4047;
+  --color-ash-800: #26282c;
+  --color-ash-900: #17191c;
 
-  --color-floodlight: #e2b33c;
+  /* the single warm accent: peach surface, sienna ink */
+  --color-peach: #fbe1d1;
+  --color-peach-soft: #fdf0e8;
+  --color-sienna: #5d2a1a;
+  --color-floodlight: #5d2a1a;
+
+  --shadow-float: 0 0 0 1px rgba(4, 23, 43, 0.05), 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  --shadow-pop: 0 0 0 1px oklab(0 0 0 / 0.05), 0 4px 24px 0 rgba(0, 0, 0, 0.08);
 }
 
 @layer base {
   html { -webkit-tap-highlight-color: transparent; }
+  body { font-weight: 430; }
   h1, h2, h3 { text-wrap: balance; }
-  table { font-variant-numeric: tabular-nums; }
   p { text-wrap: pretty; }
-  :focus-visible { outline: 2px solid var(--color-turf-500); outline-offset: 2px; border-radius: 6px; }
+  table { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--color-ink-600); outline-offset: 2px; border-radius: 9999px; }
+  input:focus-visible, textarea:focus-visible, select:focus-visible { border-radius: 14px; }
   button, a, select, label { touch-action: manipulation; }
   select { background-color: white; color: var(--color-ash-900); }
+  a:not([class]) { text-underline-offset: 3px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

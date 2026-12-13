@@ -36,9 +36,9 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         <div className="flex items-center gap-4">
           <Score value={b.Prospect_Score__c} size="lg" />
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{b.Name}</h1>
+            <h1 className="font-serif text-[44px] font-normal leading-[1.15] tracking-[-0.015em]">{b.Name}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ash-500">
-              {b.Website_Domain__c && <a href={`https://${b.Website_Domain__c}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-turf-700">{b.Website_Domain__c}<ExternalLink size={12} /></a>}
+              {b.Website_Domain__c && <a href={`https://${b.Website_Domain__c}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-ink-700">{b.Website_Domain__c}<ExternalLink size={12} /></a>}
               {b.Industry && <span>· {b.Industry}</span>}
               {(b.BillingCity || b.BillingCountry) && <span>· {[b.BillingCity, b.BillingCountry].filter(Boolean).join(", ")}</span>}
             </div>
@@ -74,7 +74,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                     <div className="mb-2 text-xs font-medium text-ash-500">Why this brand, why now</div>
                     {signals.length ? <ul className="space-y-2">{signals.map((s, i) => (
                       <li key={i} className="flex gap-3 text-sm"><span className="shrink-0"><Badge tone="violet">{signalShort(s.signal)}</Badge></span>
-                        <span className="text-ash-700">{s.text} {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-turf-600 hover:underline">source<ExternalLink size={11} /></a> : <span className="text-xs text-amber-700">(no source)</span>}</span></li>))}</ul>
+                        <span className="text-ash-700">{s.text} {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-ink-600 hover:underline">source<ExternalLink size={11} /></a> : <span className="text-xs text-amber-700">(no source)</span>}</span></li>))}</ul>
                       : <Empty>No signals yet. Add what makes this brand worth approaching now.</Empty>}
                   </div>
                   <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-3">
@@ -86,11 +86,11 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                 <BrandFields b={b} settings={settings} statuses={acc.Research_Status__c} action={A.updateBrandAction} from={from} submit="Save changes" />
               </Editable>
             </Card>
-            <Card title="Already in conversation" action={<Link href={`/brands/${b.Id}?tab=activity`} className="text-sm text-turf-700 hover:underline">All activity</Link>}>
+            <Card title="Already in conversation" action={<Link href={`/brands/${b.Id}?tab=activity`} className="text-sm text-ink-700 hover:underline">All activity</Link>}>
               {conversations.length ? <ul className="space-y-2.5 text-sm">{conversations.map((c) => (
-                <li key={c.contactId}><Link href={`/contacts/${c.contactId}`} className="font-medium hover:text-turf-700">{c.contact}</Link>
+                <li key={c.contactId}><Link href={`/contacts/${c.contactId}`} className="font-medium hover:text-ink-700">{c.contact}</Link>
                   <div className="text-ash-500">{c.rep ? `${c.rep === user.rep ? "You" : c.rep}, ` : ""}{c.client} · {fmtDate(c.date)} · {c.status}</div>
-                  {c.rep && c.rep !== user.rep && <div className="text-xs text-turf-700">Ask {c.rep} for an intro before emailing.</div>}</li>))}</ul>
+                  {c.rep && c.rep !== user.rep && <div className="text-xs text-ink-700">Ask {c.rep} for an intro before emailing.</div>}</li>))}</ul>
                 : <Empty>Nobody at the agency has emailed anyone here yet.</Empty>}
             </Card>
             <Card title="What this brand wants" action={<Reveal label={<><Plus size={16} />Add</>}>
@@ -117,16 +117,16 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             </Card>
           </div>
           <div className="space-y-6">
-            <Card title="Decision-makers" action={<Link href={`/brands/${b.Id}?tab=people`} className="text-sm text-turf-600 hover:underline">Manage</Link>}>
+            <Card title="Decision-makers" action={<Link href={`/brands/${b.Id}?tab=people`} className="text-sm text-ink-600 hover:underline">Manage</Link>}>
               {contacts.length ? <ul className="space-y-3 text-sm">{contacts.map((c) => (
-                <li key={c.Id}><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-turf-700">{c.Name}</Link>
+                <li key={c.Id}><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-ink-700">{c.Name}</Link>
                   <div className="text-ash-500">{c.Title ?? "—"}{!isDecisionMaker(c.Title, settings.decision_maker_titles) && <span className="ml-1 text-xs text-amber-700">(not a decision-maker)</span>}</div></li>))}</ul>
-                : <Empty>No contacts yet. <Link href={`/brands/${b.Id}?tab=people`} className="text-turf-600 hover:underline">Add one</Link> or <Link href="/import" className="text-turf-600 hover:underline">import</Link>.</Empty>}
+                : <Empty>No contacts yet. <Link href={`/brands/${b.Id}?tab=people`} className="text-ink-600 hover:underline">Add one</Link> or <Link href="/import" className="text-ink-600 hover:underline">import</Link>.</Empty>}
             </Card>
             <Card title="Outreach by client">
               {deals.length ? <ul className="space-y-3 text-sm">{deals.map((d) => (
-                <li key={d.Id} className="rounded-lg border border-ash-200 p-3">
-                  <div className="flex items-center justify-between gap-2"><Link href={`/deals/${d.Id}`} className="font-medium hover:text-turf-700">{clientLabel(user, d)}</Link><Badge tone="indigo">{d.StageName}</Badge></div>
+                <li key={d.Id} className="rounded-2xl bg-white p-4">
+                  <div className="flex items-center justify-between gap-2"><Link href={`/deals/${d.Id}`} className="font-medium hover:text-ink-700">{clientLabel(user, d)}</Link><Badge tone="indigo">{d.StageName}</Badge></div>
                   <div className="mt-0.5 text-ash-500">{d.Sales_Rep__c ? `${d.Sales_Rep__c === user.rep ? "You" : d.Sales_Rep__c} since ${fmtDate(d.Started_On__c ?? d.CreatedDate)}` : "No rep (released)"} · drafts: {d.Draft_Status__c ?? "–"}</div>
                   {(manager || (d.Sales_Rep__c && d.Sales_Rep__c === user.rep)) && <div className="mt-2.5 flex flex-wrap items-center gap-1">
                     {d.Sales_Rep__c && <form action={A.draftNowAction}><Hidden values={{ deal: d.Id, from }} /><Submit size="sm" variant="secondary" pendingText="Starting…">Draft emails now</Submit></form>}
@@ -156,14 +156,14 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             <Reveal label={<><Plus size={16} />Add person</>}>
               <ContactForm accountId={b.Id} from={from} />
             </Reveal>} pad={false}>
-            {contacts.length ? <table className="w-full text-sm"><thead className="bg-ash-50 text-left text-xs text-ash-500"><tr><th className="px-5 py-2.5">Name</th><th className="px-5 py-2.5">Title</th><th className="px-5 py-2.5">Email</th><th className="px-5 py-2.5">Phone</th><th /></tr></thead>
-              <tbody className="divide-y divide-ash-100">{contacts.map((c) => (
-                <tr key={c.Id}><td className="px-5 py-3"><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-turf-700">{c.Name}</Link></td>
+            {contacts.length ? <table className="w-full text-sm"><thead className="text-left text-[13px] text-ash-500"><tr><th className="px-5 py-2.5">Name</th><th className="px-5 py-2.5">Title</th><th className="px-5 py-2.5">Email</th><th className="px-5 py-2.5">Phone</th><th /></tr></thead>
+              <tbody className="divide-y divide-ash-200/80">{contacts.map((c) => (
+                <tr key={c.Id}><td className="px-5 py-3"><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-ink-700">{c.Name}</Link></td>
                   <td className="px-5 py-3">{c.Title ?? "—"} {isDecisionMaker(c.Title, settings.decision_maker_titles) ? <Badge tone="green">Decision-maker</Badge> : null}</td>
-                  <td className="px-5 py-3">{c.Email ? <a className="inline-flex items-center gap-1 text-turf-600 hover:underline" href={`mailto:${c.Email}`}><Mail size={13} />{c.Email}</a> : "—"}</td>
+                  <td className="px-5 py-3">{c.Email ? <a className="inline-flex items-center gap-1 text-ink-600 hover:underline" href={`mailto:${c.Email}`}><Mail size={13} />{c.Email}</a> : "—"}</td>
                   <td className="px-5 py-3">{c.Phone || c.MobilePhone ? <a className="inline-flex items-center gap-1" href={`tel:${c.Phone || c.MobilePhone}`}><Phone size={13} />{c.Phone || c.MobilePhone}</a> : "—"}</td>
-                  <td className="px-5 py-3 text-right"><Link href={`/contacts/${c.Id}`} className="text-turf-600 hover:underline">Edit</Link></td></tr>))}</tbody></table>
-              : <div className="p-5"><Empty>No people yet. Add them here, or paste an export on <Link href="/import" className="text-turf-600 hover:underline">Import contacts</Link>.</Empty></div>}
+                  <td className="px-5 py-3 text-right"><Link href={`/contacts/${c.Id}`} className="text-ink-600 hover:underline">Edit</Link></td></tr>))}</tbody></table>
+              : <div className="p-5"><Empty>No people yet. Add them here, or paste an export on <Link href="/import" className="text-ink-600 hover:underline">Import contacts</Link>.</Empty></div>}
           </Card>
         </div>
       )}
@@ -171,7 +171,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       {tab === "deal" && (deals.length ? (
         <div className="space-y-6">{deals.map((d) => (
           <div key={d.Id} className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2" title={`${d.Name.replace(/ - .*$/, "")} · ${clientLabel(user, d)}`} action={<Link href={`/deals/${d.Id}`} className="text-sm text-turf-600 hover:underline">Full deal page</Link>}>
+            <Card className="lg:col-span-2" title={`${d.Name.replace(/ - .*$/, "")} · ${clientLabel(user, d)}`} action={<Link href={`/deals/${d.Id}`} className="text-sm text-ink-600 hover:underline">Full deal page</Link>}>
               <DealQuick dealId={d.Id} stage={d.StageName} from={from} />
               <p className="mt-3 text-sm text-ash-500">Rep {d.Sales_Rep__c ?? "–"} · value {fmtMoney(d.Amount)} · close {fmtDate(d.CloseDate)} · next step: {d.NextStep ?? "–"}</p>
             </Card>
@@ -184,14 +184,14 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       {tab === "activity" && (
         <div className="grid gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-2" title="Timeline" pad={false}>
-            {activity.length ? <ol className="divide-y divide-ash-100">{activity.map((t) => {
+            {activity.length ? <ol className="divide-y divide-ash-200/80">{activity.map((t) => {
               const s = statusOf(t), link = gmailLink(t.Gmail_Thread_Id__c);
               return (
                 <li key={t.Id} className="px-5 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium text-ash-800">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
                   <div className="mt-0.5 text-xs text-ash-500">{fmtDate(t.CreatedDate)}{t.Who ? ` · ${t.Who.Name}` : ""}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}
-                    {link && <> · <a href={link} target="_blank" rel="noreferrer" className="text-turf-600 hover:underline">open in Gmail</a></>}</div>
-                  {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-turf-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-ash-50 p-3 font-sans text-ash-700">{t.Description}</pre></details>}
+                    {link && <> · <a href={link} target="_blank" rel="noreferrer" className="text-ink-600 hover:underline">open in Gmail</a></>}</div>
+                  {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-2xl bg-white p-4 font-sans text-ash-700">{t.Description}</pre></details>}
                 </li>);
             })}</ol> : <div className="p-5"><Empty>Nothing yet.</Empty></div>}
           </Card>
