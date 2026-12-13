@@ -14,10 +14,10 @@ export function BrandFields({ b, settings, statuses, action, from, submit }: { b
     <form action={action} className="space-y-6">
       <Hidden values={{ id: b?.Id, from }} />
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Brand name"><Input name="name" required defaultValue={b?.Name} placeholder="e.g. Lumio Pay" /></Field>
+        <Field label="Brand name"><Input name="name" required defaultValue={b?.Name} placeholder="e.g. Lumio Pay…" /></Field>
         <Field label="Website" hint="Used to match contacts to the brand and to stop duplicates."><Input name="website" defaultValue={b?.Website_Domain__c ?? ""} placeholder="lumiopay.com" /></Field>
         <Field label="Industry" hint="Checked against the property's existing partner categories.">
-          <Input name="industry" list="industries" defaultValue={b?.Industry ?? ""} placeholder="e.g. Payments" />
+          <Input name="industry" list="industries" defaultValue={b?.Industry ?? ""} placeholder="e.g. Payments…" />
           <datalist id="industries">{INDUSTRIES.map((i) => <option key={i} value={i} />)}</datalist>
         </Field>
         <Field label="Employees"><Input name="employees" type="number" min={0} defaultValue={b?.NumberOfEmployees ?? ""} /></Field>
@@ -27,8 +27,8 @@ export function BrandFields({ b, settings, statuses, action, from, submit }: { b
       </div>
       <Field label="About the brand"><Textarea name="description" defaultValue={b?.Description ?? ""} rows={3} /></Field>
       <div>
-        <div className="mb-2 text-sm font-medium text-slate-700">Signals: why this brand, why now</div>
-        <p className="mb-3 text-xs text-slate-500">The score is the total weight of the different signal types. Add a source link to every signal: drafts only use facts on the record.</p>
+        <div className="mb-2 text-sm font-medium text-ash-700">Signals: why this brand, why now</div>
+        <p className="mb-3 text-xs text-ash-500">The score is the total weight of the different signal types. Add a source link to every signal: drafts only use facts on the record.</p>
         <SignalEditor initial={parseSignals(b?.Prospect_Signals__c).map((s) => ({ ...s, url: s.url ?? "" }))} types={types} />
       </div>
       <Submit>{submit}</Submit>

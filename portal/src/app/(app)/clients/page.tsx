@@ -17,15 +17,15 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
         {clients.map((c) => {
           const ds = deals.filter((d) => d.Client__c === c.Id), open = ds.filter((d) => OPEN_STAGES.includes(d.StageName));
           return (
-            <Link key={c.Id} href={`/clients/${c.Id}`} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:border-indigo-300">
-              <div className="flex items-start justify-between gap-2"><div className="font-semibold text-slate-900">{c.Name}</div>
+            <Link key={c.Id} href={`/clients/${c.Id}`} className="rounded-xl border border-ash-200 bg-white p-5 hover:border-turf-300">
+              <div className="flex items-start justify-between gap-2"><div className="font-semibold text-ash-900">{c.Name}</div>
                 <div className="flex gap-1">{c.Confidential__c && <Badge tone="amber">Confidential</Badge>}{!c.Active__c && <Badge tone="grey">Inactive</Badge>}</div></div>
-              <div className="mt-1 text-sm text-slate-500">{[c.Sport__c, c.Region__c].filter(Boolean).join(" · ") || "–"}</div>
-              <p className="mt-3 line-clamp-3 text-sm text-slate-600">{c.Pitch__c}</p>
-              <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-500"><span>Rep: <span className="font-medium text-slate-700">{c.Sales_Rep__c ?? "–"}</span></span><span>{open.length} open deal{open.length === 1 ? "" : "s"}</span></div>
+              <div className="mt-1 text-sm text-ash-500">{[c.Sport__c, c.Region__c].filter(Boolean).join(" · ") || "–"}</div>
+              <p className="mt-3 line-clamp-3 text-sm text-ash-600">{c.Pitch__c}</p>
+              <div className="mt-4 flex flex-wrap gap-3 text-xs text-ash-500"><span>Rep: <span className="font-medium text-ash-700">{c.Sales_Rep__c ?? "–"}</span></span><span>{open.length} open deal{open.length === 1 ? "" : "s"}</span></div>
             </Link>);
         })}
-        {!clients.length && <p className="text-sm text-slate-500">No clients yet.</p>}
+        {!clients.length && <p className="text-sm text-ash-500">No clients yet.</p>}
       </div>
     </>
   );

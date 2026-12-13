@@ -15,9 +15,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <PageHead title="Targeting criteria" sub="The team's shared definition of a good prospect. A manager can change it." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Signals and weights"><ul className="space-y-2 text-sm">{sig.map((x) => <li key={x.key} className="flex justify-between gap-3"><span>{x.label}</span><Badge tone="violet">+{x.weight}</Badge></li>)}</ul>
-          <p className="mt-3 text-sm text-slate-500">Brands scoring {s.shortlist_min_score} or more are shortlisted.</p></Card>
-        <Card title="Decision-maker titles"><div className="flex flex-wrap gap-1.5">{s.decision_maker_titles.map((t) => <span key={t} className="rounded-md bg-slate-100 px-2 py-0.5 text-xs">{t}</span>)}</div></Card>
-        <Card title="What we offer" className="lg:col-span-2"><p className="text-sm text-slate-700">Each client has its own pitch. See <Link href="/clients" className="text-indigo-600 hover:underline">Clients</Link>.</p></Card>
+          <p className="mt-3 text-sm text-ash-500">Brands scoring {s.shortlist_min_score} or more are shortlisted.</p></Card>
+        <Card title="Decision-maker titles"><div className="flex flex-wrap gap-1.5">{s.decision_maker_titles.map((t) => <span key={t} className="rounded-md bg-ash-100 px-2 py-0.5 text-xs">{t}</span>)}</div></Card>
+        <Card title="What we offer" className="lg:col-span-2"><p className="text-sm text-ash-700">Each client has its own pitch. See <Link href="/clients" className="text-turf-600 hover:underline">Clients</Link>.</p></Card>
       </div>
     </>
   );
@@ -27,18 +27,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <Notice text={sp.notice} ok={sp.ok} />
       <form action={saveSettingsAction} className="space-y-6"><Hidden values={{ from: "/settings" }} />
         <Card title="Signals: what makes a brand worth approaching now">
-          <p className="mb-4 text-sm text-slate-500">Discovery searches for these; a brand&apos;s score is the total weight of the different signals it shows.</p>
+          <p className="mb-4 text-sm text-ash-500">Discovery searches for these; a brand&apos;s score is the total weight of the different signals it shows.</p>
           <SignalDefEditor initial={sig} />
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <Field label="Shortlist score" hint="Brands at or above this score count as shortlisted."><Input name="min_score" type="number" min={0} max={50} defaultValue={s.shortlist_min_score} /></Field>
-            <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-700"><input type="checkbox" name="rescore" value="1" defaultChecked className="accent-indigo-600" />Re-score every brand with the new weights when I save</label>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm text-ash-700"><input type="checkbox" name="rescore" value="1" defaultChecked className="accent-turf-600" />Re-score every brand with the new weights when I save</label>
           </div>
         </Card>
         <Card title="Who counts as a decision-maker">
           <Field label="Job titles, one per line" hint="A contact is kept if their title contains one of these (single words match whole words: 'cmo' does not match 'cmos')."><Textarea name="titles" rows={8} defaultValue={s.decision_maker_titles.join("\n")} /></Field>
         </Card>
         <Card title="What we offer">
-          <p className="text-sm text-slate-600">Each client has its own pitch, ask and partner categories. Edit them on <Link href="/clients" className="text-indigo-600 hover:underline">Clients</Link>.</p>
+          <p className="text-sm text-ash-600">Each client has its own pitch, ask and partner categories. Edit them on <Link href="/clients" className="text-turf-600 hover:underline">Clients</Link>.</p>
         </Card>
         <Card title="Automation limits">
           <div className="grid gap-4 md:grid-cols-3">

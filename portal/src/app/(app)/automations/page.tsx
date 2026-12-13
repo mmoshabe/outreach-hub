@@ -27,18 +27,18 @@ export default async function Automations({ searchParams }: { searchParams: Prom
       <div className="grid gap-6 md:grid-cols-2">
         {flows.map((f) => (
           <Card key={f.key} title={f.name} action={<Badge tone={f.enabled ? "green" : "grey"}>{f.enabled ? f.when : "Off"}</Badge>}>
-            <p className="text-sm text-slate-600">{f.what}</p>
+            <p className="text-sm text-ash-600">{f.what}</p>
             <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
-              <div><dt className="text-slate-500">{f.lastLabel}</dt><dd>{f.last ? `${ago(f.last.CreatedDate ?? f.last.LastModifiedDate)}` : "never"}</dd></div>
-              <div><dt className="text-slate-500">AI cost</dt><dd>{f.cost}</dd></div>
+              <div><dt className="text-ash-500">{f.lastLabel}</dt><dd>{f.last ? `${ago(f.last.CreatedDate ?? f.last.LastModifiedDate)}` : "never"}</dd></div>
+              <div><dt className="text-ash-500">AI cost</dt><dd>{f.cost}</dd></div>
             </dl>
             <div className="mt-4">{f.enabled
               ? <form action={runWorkflowAction}><Hidden values={{ workflow: f.key, from: "/automations" }} /><Submit variant="secondary" pendingText="Starting…">Run now</Submit></form>
-              : <p className="text-xs text-slate-500">{f.off}</p>}</div>
+              : <p className="text-xs text-ash-500">{f.off}</p>}</div>
           </Card>
         ))}
       </div>
-      <p className="mt-6 text-xs text-slate-400">Behind the scenes: n8n runs these steps; Salesforce stores everything; Claude does the research, drafting and reading replies; Gmail holds the drafts.</p>
+      <p className="mt-6 text-xs text-ash-400">Behind the scenes: n8n runs these steps; Salesforce stores everything; Claude does the research, drafting and reading replies; Gmail holds the drafts.</p>
     </>
   );
 }

@@ -24,8 +24,8 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
     <>
       <PageHead title="Tasks" sub={user.role === "manager" ? "Everyone's tasks." : "Your to-dos: follow-ups from replies, drafts to fix, and anything you add."}>
         <Reveal label="+ New task">
-          <form action={A.createTaskAction} className="grid w-[min(36rem,90vw)] gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-lg md:grid-cols-2"><Hidden values={{ from }} />
-            <Field label="Task" className="md:col-span-2"><Input name="subject" required placeholder="e.g. Send Kairo the hospitality deck" /></Field>
+          <form action={A.createTaskAction} className="grid w-[min(36rem,90vw)] gap-3 rounded-xl border border-ash-200 bg-white p-4 shadow-lg md:grid-cols-2"><Hidden values={{ from }} />
+            <Field label="Task" className="md:col-span-2"><Input name="subject" required placeholder="e.g. Send Kairo the hospitality deck…" /></Field>
             <Field label="Due"><Input name="due" type="date" /></Field>
             <Field label="Priority"><Select name="priority" defaultValue="Normal" options={["High", "Normal", "Low"]} /></Field>
             <Field label="Brand" className="md:col-span-2"><Select name="whatId" placeholder="None" options={brands.map((b) => ({ value: b.Id, label: b.Name }))} /></Field>
@@ -37,17 +37,17 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
       <Notice text={sp.notice} ok={sp.ok} />
       <Tabs active={show} items={[{ key: "open", href: "/tasks", label: "To do" }, { key: "done", href: "/tasks?show=done", label: "Done" }]} />
       {groups.length ? <div className="space-y-6">{groups.map((g) => (
-        <Card key={g.title} title={<span>{g.title} <span className="font-normal text-slate-400">({g.rows.length})</span></span>} pad={false}>
-          <ul className="divide-y divide-slate-100">{g.rows.map((t) => {
+        <Card key={g.title} title={<span>{g.title} <span className="font-normal text-ash-400">({g.rows.length})</span></span>} pad={false}>
+          <ul className="divide-y divide-ash-100">{g.rows.map((t) => {
             const s = statusOf(t);
             return (
               <li key={t.Id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                 <form action={A.completeTaskAction}><Hidden values={{ id: t.Id, done: show === "done" ? "0" : "1", from }} />
-                  <button className={`flex h-5 w-5 items-center justify-center rounded border text-xs ${show === "done" ? "border-indigo-500 bg-indigo-500 text-white" : "border-slate-300 hover:border-indigo-500 hover:bg-indigo-50"}`} title={show === "done" ? "Reopen" : "Mark done"}>{show === "done" ? "✓" : ""}</button></form>
+                  <button className={`flex h-5 w-5 items-center justify-center rounded border text-xs ${show === "done" ? "border-turf-500 bg-turf-500 text-white" : "border-ash-300 hover:border-turf-500 hover:bg-turf-50"}`} title={show === "done" ? "Reopen" : "Mark done"}>{show === "done" ? "✓" : ""}</button></form>
                 <div className="min-w-0 flex-1">
-                  <div className={`text-sm font-medium ${show === "done" ? "text-slate-400 line-through" : "text-slate-800"}`}>{t.Subject}</div>
-                  <div className="text-xs text-slate-500">{t.Account ? <Link href={`/brands/${t.Account.Id}`} className="hover:underline">{t.Account.Name}</Link> : t.What?.Name ?? "—"}{t.Who ? ` · ${t.Who.Name}` : ""}{t.ActivityDate ? ` · due ${fmtDate(t.ActivityDate)}` : ""}{user.role === "manager" && t.Account?.Sales_Rep__c ? ` · ${t.Account.Sales_Rep__c}` : ""}</div>
-                  {t.Description && <details className="mt-1 text-sm"><summary className="cursor-pointer text-xs text-indigo-600">Details</summary><pre className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-slate-700">{t.Description}</pre></details>}
+                  <div className={`text-sm font-medium ${show === "done" ? "text-ash-400 line-through" : "text-ash-800"}`}>{t.Subject}</div>
+                  <div className="text-xs text-ash-500">{t.Account ? <Link href={`/brands/${t.Account.Id}`} className="hover:underline">{t.Account.Name}</Link> : t.What?.Name ?? "—"}{t.Who ? ` · ${t.Who.Name}` : ""}{t.ActivityDate ? ` · due ${fmtDate(t.ActivityDate)}` : ""}{user.role === "manager" && t.Account?.Sales_Rep__c ? ` · ${t.Account.Sales_Rep__c}` : ""}</div>
+                  {t.Description && <details className="mt-1 text-sm"><summary className="cursor-pointer text-xs text-turf-600">Details</summary><pre className="mt-1 whitespace-pre-wrap rounded-lg bg-ash-50 p-3 font-sans text-ash-700">{t.Description}</pre></details>}
                 </div>
                 {t.Priority === "High" && <Badge tone="red">High</Badge>}
                 <Badge tone={s.tone}>{s.label}</Badge>

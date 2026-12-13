@@ -14,17 +14,17 @@ function EmailCard({ t, children }: { t: Task; children?: React.ReactNode }) {
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-medium text-slate-900">{t.Who?.Name ?? "—"} <span className="font-normal text-slate-500">at</span> {t.Account ? <Link href={`/brands/${t.Account.Id}`} className="hover:text-indigo-700">{t.Account.Name}</Link> : "—"}</div>
-          <div className="text-sm text-slate-600">{t.Subject.replace(/^(Email draft ready in your mailbox|Sent|Replied \([^)]*\)): /, "")}</div>
-          <div className="mt-0.5 text-xs text-slate-400">{fmtDate(t.CreatedDate)}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}</div>
+          <div className="font-medium text-ash-900">{t.Who?.Name ?? "—"} <span className="font-normal text-ash-500">at</span> {t.Account ? <Link href={`/brands/${t.Account.Id}`} className="hover:text-turf-700">{t.Account.Name}</Link> : "—"}</div>
+          <div className="text-sm text-ash-600">{t.Subject.replace(/^(Email draft ready in your mailbox|Sent|Replied \([^)]*\)): /, "")}</div>
+          <div className="mt-0.5 text-xs text-ash-400">{fmtDate(t.CreatedDate)}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}</div>
         </div>
         <div className="flex items-center gap-2">
           {t.Priority === "High" && t.Status !== "Completed" && <Badge tone="red">High priority</Badge>}
           <Badge tone={s.tone}>{s.label}</Badge>
-          {link && <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Open in Gmail<ExternalLink size={12} /></a>}
+          {link && <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-ash-300 bg-white px-2.5 py-1.5 text-xs font-medium text-ash-700 hover:bg-ash-50">Open in Gmail<ExternalLink size={12} /></a>}
         </div>
       </div>
-      {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-indigo-600">Read</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-slate-700">{t.Description}</pre></details>}
+      {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-turf-600">Read</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-ash-50 p-3 font-sans text-ash-700">{t.Description}</pre></details>}
       {children && <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>}
     </li>
   );
@@ -41,7 +41,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
   const tab = sp.tab ?? (openFollow.length ? "followup" : "drafts");
   const from = `/inbox?tab=${tab}`;
   const list = (rows: Task[], empty: string, extra?: (t: Task) => React.ReactNode) => rows.length
-    ? <ul className="divide-y divide-slate-100">{rows.map((t) => <EmailCard key={t.Id} t={t}>{extra?.(t)}</EmailCard>)}</ul>
+    ? <ul className="divide-y divide-ash-100">{rows.map((t) => <EmailCard key={t.Id} t={t}>{extra?.(t)}</EmailCard>)}</ul>
     : <div className="p-5"><Empty>{empty}</Empty></div>;
   return (
     <>
@@ -50,12 +50,12 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
       </PageHead>
       <Notice text={sp.notice} ok={sp.ok} />
       {proposals.length > 0 && <Card className="mb-6" title={`Waiting for your approval (${proposals.length})`} pad={false}>
-        <ul className="divide-y divide-slate-100">{proposals.map(({ task: t, p }) => (
+        <ul className="divide-y divide-ash-100">{proposals.map(({ task: t, p }) => (
           <li key={t.Id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
             <div className="min-w-0 max-w-2xl">
-              <div className="font-medium text-slate-900"><Badge tone="violet">From Claude</Badge> <span className="ml-1">{t.Subject.replace(PROPOSAL, "").replace(/^./, (c) => c.toUpperCase())}</span></div>
-              <p className="mt-1 text-sm text-slate-600">{p!.why}</p>
-              <div className="mt-1 text-xs text-slate-400">Asked by {USERS.find((u) => u.id === p!.by)?.name ?? p!.by} · {fmtDate(t.CreatedDate)}{t.Account ? <> · <Link href={`/brands/${t.Account.Id}`} className="hover:text-indigo-700">{t.Account.Name}</Link></> : null}</div>
+              <div className="font-medium text-ash-900"><Badge tone="violet">From Claude</Badge> <span className="ml-1">{t.Subject.replace(PROPOSAL, "").replace(/^./, (c) => c.toUpperCase())}</span></div>
+              <p className="mt-1 text-sm text-ash-600">{p!.why}</p>
+              <div className="mt-1 text-xs text-ash-400">Asked by {USERS.find((u) => u.id === p!.by)?.name ?? p!.by} · {fmtDate(t.CreatedDate)}{t.Account ? <> · <Link href={`/brands/${t.Account.Id}`} className="hover:text-turf-700">{t.Account.Name}</Link></> : null}</div>
             </div>
             <div className="flex gap-2">
               <form action={A.decideProposalAction}><Hidden values={{ id: t.Id, decision: "approve", from }} /><Submit pendingText="Approving…">Approve</Submit></form>
@@ -74,11 +74,11 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
         {tab === "followup" && list(openFollow, "No replies waiting for you.", (t) => (
           <form action={A.completeTaskAction}><Hidden values={{ id: t.Id, done: "1", from }} /><Submit variant="secondary" pendingText="…">Mark done</Submit></form>))}
         {tab === "drafts" && list(drafts, "No drafts waiting. Claim a brand to get first emails written.", () => (
-          <span className="text-xs text-slate-500">Open it in Gmail, edit if you like, and press Send. This page updates within 10 minutes of sending.</span>))}
+          <span className="text-xs text-ash-500">Open it in Gmail, edit if you like, and press Send. This page updates within 10 minutes of sending.</span>))}
         {tab === "waiting" && list(waiting, "Nothing sent yet.")}
         {tab === "replies" && list(replies, "No replies yet.", (t) => (
           <form action={A.setOutcomeAction} className="flex items-center gap-2"><Hidden values={{ id: t.Id, from }} />
-            <span className="text-xs text-slate-500">AI read it as <b>{t.Reply_Outcome__c}</b>. Wrong?</span>
+            <span className="text-xs text-ash-500">AI read it as <b>{t.Reply_Outcome__c}</b>. Wrong?</span>
             <Select name="outcome" defaultValue={t.Reply_Outcome__c ?? ""} options={OUTCOMES} className="!w-40 !py-1.5" />
             <Submit variant="secondary" pendingText="…">Correct</Submit></form>))}
         {tab === "fix" && list(fixes, "Nothing to fix: every draft passed the checks.", (t) => (<>

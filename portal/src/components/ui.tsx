@@ -8,7 +8,7 @@ export function Notice({ text, ok }: { text?: string; ok?: string }) {
   if (!text) return null;
   const good = ok === "1";
   return (
-    <div role="status" className={cx("mb-5 flex items-start gap-2 rounded-lg border px-4 py-3 text-sm",
+    <div role="status" aria-live="polite" className={cx("mb-5 flex items-start gap-2 rounded-lg border px-4 py-3 text-sm",
       good ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-300 bg-amber-50 text-amber-900")}>
       <span aria-hidden>{good ? "✓" : "!"}</span><span>{text}</span>
     </div>
@@ -16,26 +16,30 @@ export function Notice({ text, ok }: { text?: string; ok?: string }) {
 }
 
 const TONES = {
-  green: "bg-emerald-50 text-emerald-800 ring-emerald-200", amber: "bg-amber-50 text-amber-800 ring-amber-200",
-  blue: "bg-sky-50 text-sky-800 ring-sky-200", grey: "bg-slate-100 text-slate-700 ring-slate-200",
+  green: "bg-turf-50 text-turf-800 ring-turf-200", amber: "bg-amber-50 text-amber-900 ring-amber-200",
+  blue: "bg-sky-50 text-sky-900 ring-sky-200", grey: "bg-ash-100 text-ash-700 ring-ash-200",
   red: "bg-rose-50 text-rose-800 ring-rose-200", violet: "bg-violet-50 text-violet-800 ring-violet-200",
-  indigo: "bg-indigo-50 text-indigo-800 ring-indigo-200",
+  indigo: "bg-white text-ash-800 ring-ash-300",
 };
 export type Tone = keyof typeof TONES;
 export function Badge({ children, tone = "grey", title }: { children: ReactNode; tone?: Tone; title?: string }) {
-  return <span title={title} className={cx("inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", TONES[tone])}>{children}</span>;
+  return <span title={title} className={cx("inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset", TONES[tone])}>{children}</span>;
 }
 
+/** The prospect score as a scoreboard digit: hot leads light up in floodlight amber. */
 export function Score({ value, size = "md" }: { value: number | null; size?: "md" | "lg" }) {
   const v = value ?? 0;
-  const tone = v >= 7 ? "bg-emerald-600" : v >= 5 ? "bg-amber-500" : "bg-slate-400";
-  return <span title="Prospect score" className={cx("inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white", tone, size === "lg" ? "h-12 w-12 text-lg" : "h-8 w-8 text-sm")}>{value ?? "–"}</span>;
+  const tone = v >= 7 ? "bg-ash-900 text-floodlight" : v >= 5 ? "bg-ash-900 text-white" : "bg-ash-100 text-ash-500";
+  return (
+    <span title={`Prospect score ${value ?? "not set"} out of 10`} aria-label={`Score ${value ?? "not set"} of 10`}
+      className={cx("inline-flex shrink-0 items-center justify-center rounded-md font-score font-semibold tabular-nums leading-none", tone, size === "lg" ? "h-14 w-12 text-4xl" : "h-8 w-7 text-xl")}>{value ?? "–"}</span>
+  );
 }
 
 export function Card({ title, children, action, className, pad = true }: { title?: ReactNode; children: ReactNode; action?: ReactNode; className?: string; pad?: boolean }) {
   return (
-    <section className={cx("rounded-xl border border-slate-200 bg-white shadow-sm", className)}>
-      {(title || action) && <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3">{title && <h2 className="font-semibold text-slate-900">{title}</h2>}{action}</div>}
+    <section className={cx("rounded-xl border border-ash-200 bg-white", className)}>
+      {(title || action) && <div className="flex min-h-12 items-center justify-between gap-4 border-b border-ash-100 px-5 py-2.5">{title && <h2 className="text-sm font-semibold text-ash-900">{title}</h2>}{action}</div>}
       <div className={pad ? "p-5" : ""}>{children}</div>
     </section>
   );
@@ -44,35 +48,39 @@ export function Card({ title, children, action, className, pad = true }: { title
 export function PageHead({ title, sub, children, back }: { title: ReactNode; sub?: ReactNode; children?: ReactNode; back?: { href: string; label: string } }) {
   return (
     <div className="mb-6">
-      {back && <Link href={back.href} className="mb-2 inline-block text-sm text-slate-500 hover:text-slate-800">← {back.label}</Link>}
+      {back && <Link href={back.href} className="mb-2 inline-block text-sm text-ash-500 hover:text-ash-800">{back.label}</Link>}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>{sub && <div className="mt-1 text-sm text-slate-500">{sub}</div>}</div>
+        <div className="min-w-0"><h1 className="text-[26px] font-semibold leading-tight tracking-tight text-ash-900">{title}</h1>{sub && <div className="mt-1.5 max-w-3xl text-sm text-ash-500">{sub}</div>}</div>
         {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       </div>
     </div>
   );
 }
 
+/** A row of numbers read like a scoreboard: one strip, cells split by hairlines. */
+export function StatStrip({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("mb-6 grid grid-cols-2 divide-ash-200 overflow-hidden rounded-xl border border-ash-200 bg-white md:auto-cols-fr md:grid-flow-col md:grid-cols-none md:divide-x [&>*]:border-ash-200 max-md:[&>*:nth-child(odd)]:border-r max-md:[&>*:nth-child(n+3)]:border-t", className)}>{children}</div>;
+}
 export function Stat({ label, value, hint, href }: { label: string; value: ReactNode; hint?: string; href?: string }) {
   const body = (
-    <div className="h-full rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300">
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{value}</div>
-      {hint && <div className="mt-0.5 text-xs text-slate-400">{hint}</div>}
+    <div className={cx("h-full px-5 py-4", href && "transition-colors hover:bg-ash-50")}>
+      <div className="text-[13px] text-ash-500">{label}</div>
+      <div className="mt-1 font-score text-[34px] font-semibold leading-none tabular-nums text-ash-900">{value}</div>
+      {hint && <div className="mt-1.5 text-xs text-ash-500">{hint}</div>}
     </div>
   );
-  return href ? <Link href={href}>{body}</Link> : body;
+  return href ? <Link href={href} className="block">{body}</Link> : body;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">{children}</div>;
+  return <div className="rounded-lg bg-ash-50 px-4 py-7 text-center text-sm text-ash-500">{children}</div>;
 }
 
 export function Tabs({ items, active }: { items: { href: string; label: ReactNode; key: string }[]; active: string }) {
   return (
-    <div className="mb-5 flex flex-wrap gap-1 border-b border-slate-200 text-sm">
+    <div className="mb-5 flex flex-wrap gap-1 border-b border-ash-200 text-sm">
       {items.map((t) => (
-        <Link key={t.key} href={t.href} className={cx("-mb-px border-b-2 px-3 py-2", t.key === active ? "border-indigo-600 font-medium text-indigo-700" : "border-transparent text-slate-600 hover:text-slate-900")}>{t.label}</Link>
+        <Link key={t.key} href={t.href} aria-current={t.key === active ? "page" : undefined} className={cx("-mb-px border-b-2 px-3 py-2.5 transition-colors", t.key === active ? "border-ash-900 font-medium text-ash-900" : "border-transparent text-ash-500 hover:text-ash-900")}>{t.label}</Link>
       ))}
     </div>
   );
@@ -81,24 +89,24 @@ export function Tabs({ items, active }: { items: { href: string; label: ReactNod
 export function Pager({ page, pages, href }: { page: number; pages: number; href: (p: number) => string }) {
   if (pages <= 1) return null;
   return (
-    <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
+    <div className="mt-4 flex items-center justify-between text-sm text-ash-600">
       <span>Page {page} of {pages}</span>
       <div className="flex gap-2">
-        {page > 1 && <Link className="rounded-md border border-slate-300 bg-white px-3 py-1.5 hover:bg-slate-50" href={href(page - 1)}>Previous</Link>}
-        {page < pages && <Link className="rounded-md border border-slate-300 bg-white px-3 py-1.5 hover:bg-slate-50" href={href(page + 1)}>Next</Link>}
+        {page > 1 && <Link className="rounded-md border border-ash-300 bg-white px-3 py-1.5 hover:bg-ash-50" href={href(page - 1)}>Previous</Link>}
+        {page < pages && <Link className="rounded-md border border-ash-300 bg-white px-3 py-1.5 hover:bg-ash-50" href={href(page + 1)}>Next</Link>}
       </div>
     </div>
   );
 }
 
-export const inputCls = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+export const inputCls = "w-full rounded-lg border border-ash-300 bg-white px-3 py-2 text-sm transition-colors placeholder:text-ash-400 hover:border-ash-400 focus:border-turf-600 focus:outline-none focus:ring-3 focus:ring-turf-100";
 
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <label className={cx("block text-sm", className)}>
-      <span className="mb-1 block font-medium text-slate-700">{label}</span>
+      <span className="mb-1.5 block font-medium text-ash-800">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-ash-500">{hint}</span>}
     </label>
   );
 }
@@ -119,8 +127,8 @@ export function Select({ options, placeholder, ...props }: React.SelectHTMLAttri
 }
 
 export function LinkButton({ href, children, variant = "secondary" }: { href: string; children: ReactNode; variant?: "primary" | "secondary" }) {
-  return <Link href={href} className={cx("inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium shadow-sm transition",
-    variant === "primary" ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{children}</Link>;
+  return <Link href={href} className={cx("inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
+    variant === "primary" ? "bg-turf-600 text-white hover:bg-turf-700" : "border border-ash-300 bg-white text-ash-800 hover:border-ash-400 hover:bg-ash-50")}>{children}</Link>;
 }
 
 export function Hidden({ values }: { values: Record<string, string | undefined | null> }) {

@@ -1,5 +1,45 @@
 @import "tailwindcss";
 
+/* Match-day palette: turf for action, chalk for the page, floodlight only for the top score tier. */
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-score: var(--font-barlow), var(--font-instrument), ui-sans-serif, sans-serif;
+
+  --color-turf-50: #eef6f1;
+  --color-turf-100: #d6eadf;
+  --color-turf-200: #aed5c0;
+  --color-turf-300: #7db99a;
+  --color-turf-400: #4b9a73;
+  --color-turf-500: #2b8058;
+  --color-turf-600: #1d6b47;
+  --color-turf-700: #14513a;
+  --color-turf-800: #103f2d;
+  --color-turf-900: #0c3023;
+
+  --color-ash-50: #f6f7f4;
+  --color-ash-100: #eef0ec;
+  --color-ash-200: #e1e5e0;
+  --color-ash-300: #c9cfc8;
+  --color-ash-400: #858e86;
+  --color-ash-500: #646d66;
+  --color-ash-600: #4d5650;
+  --color-ash-700: #39413b;
+  --color-ash-800: #252d28;
+  --color-ash-900: #18211c;
+
+  --color-floodlight: #e2b33c;
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  h1, h2, h3 { text-wrap: balance; }
+  table { font-variant-numeric: tabular-nums; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--color-turf-500); outline-offset: 2px; border-radius: 6px; }
+  button, a, select, label { touch-action: manipulation; }
+  select { background-color: white; color: var(--color-ash-900); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

@@ -28,18 +28,17 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const mineFirst = [...startable].sort((x, y) => +(y.Sales_Rep__c === user.rep) - +(x.Sales_Rep__c === user.rep));
   const signals = parseSignals(b.Prospect_Signals__c);
   const deal = deals.find((d) => d.Sales_Rep__c === user.rep) ?? deals[0];
-  const emails = tasks.filter((t) => t.Outreach_Status__c);
   const activity = tasks;
   return (
     <>
-      <Link href="/brands" className="text-sm text-slate-500 hover:text-slate-800">← Brands</Link>
+      <Link href="/brands" className="text-sm text-ash-500 hover:text-ash-800">← Brands</Link>
       <div className="mb-5 mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-4">
           <Score value={b.Prospect_Score__c} size="lg" />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{b.Name}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
-              {b.Website_Domain__c && <a href={`https://${b.Website_Domain__c}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-indigo-700">{b.Website_Domain__c}<ExternalLink size={12} /></a>}
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ash-500">
+              {b.Website_Domain__c && <a href={`https://${b.Website_Domain__c}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-turf-700">{b.Website_Domain__c}<ExternalLink size={12} /></a>}
               {b.Industry && <span>· {b.Industry}</span>}
               {(b.BillingCity || b.BillingCountry) && <span>· {[b.BillingCity, b.BillingCountry].filter(Boolean).join(", ")}</span>}
             </div>
@@ -70,71 +69,36 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             <Card title="Details and signals">
               <Editable label="Edit brand" view={
                 <div className="space-y-5">
-                  {b.Description && <p className="whitespace-pre-wrap text-sm text-slate-700">{b.Description}</p>}
+                  {b.Description && <p className="whitespace-pre-wrap text-sm text-ash-700">{b.Description}</p>}
                   <div>
-                    <div className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Why this brand, why now</div>
+                    <div className="mb-2 text-xs font-medium text-ash-500">Why this brand, why now</div>
                     {signals.length ? <ul className="space-y-2">{signals.map((s, i) => (
                       <li key={i} className="flex gap-3 text-sm"><span className="shrink-0"><Badge tone="violet">{signalShort(s.signal)}</Badge></span>
-                        <span className="text-slate-700">{s.text} {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-indigo-600 hover:underline">source<ExternalLink size={11} /></a> : <span className="text-xs text-amber-700">(no source)</span>}</span></li>))}</ul>
+                        <span className="text-ash-700">{s.text} {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-turf-600 hover:underline">source<ExternalLink size={11} /></a> : <span className="text-xs text-amber-700">(no source)</span>}</span></li>))}</ul>
                       : <Empty>No signals yet. Add what makes this brand worth approaching now.</Empty>}
                   </div>
                   <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-3">
-                    <div><dt className="text-slate-500">Employees</dt><dd>{b.NumberOfEmployees ?? "–"}</dd></div>
-                    <div><dt className="text-slate-500">Researched</dt><dd>{fmtDate(b.Last_Researched__c)}</dd></div>
-                    <div><dt className="text-slate-500">Approved by</dt><dd>{b.Reviewed_By__c ?? "–"}</dd></div>
+                    <div><dt className="text-ash-500">Employees</dt><dd>{b.NumberOfEmployees ?? "–"}</dd></div>
+                    <div><dt className="text-ash-500">Researched</dt><dd>{fmtDate(b.Last_Researched__c)}</dd></div>
+                    <div><dt className="text-ash-500">Approved by</dt><dd>{b.Reviewed_By__c ?? "–"}</dd></div>
                   </dl>
                 </div>}>
                 <BrandFields b={b} settings={settings} statuses={acc.Research_Status__c} action={A.updateBrandAction} from={from} submit="Save changes" />
               </Editable>
             </Card>
-            <Card title="Outreach so far" action={<Link href={`/brands/${b.Id}?tab=activity`} className="text-sm text-indigo-600 hover:underline">All activity</Link>}>
-              {emails.length ? <ul className="divide-y divide-slate-100">{emails.map((t) => {
-                const s = statusOf(t);
-                return <li key={t.Id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"><span><span className="font-medium">{t.Who?.Name}</span> <span className="text-slate-500">· {t.Subject.replace(/^(Email draft ready in your mailbox|Sent|Replied \([^)]*\)): /, "")}</span></span><Badge tone={s.tone}>{s.label}</Badge></li>;
-              })}</ul> : <Empty>{active.length ? "Drafts appear here a few minutes after outreach starts." : "Start outreach for a client to draft first emails to its decision-makers."}</Empty>}
-            </Card>
-          </div>
-          <div className="space-y-6">
-            <Card title="Decision-makers" action={<Link href={`/brands/${b.Id}?tab=people`} className="text-sm text-indigo-600 hover:underline">Manage</Link>}>
-              {contacts.length ? <ul className="space-y-3 text-sm">{contacts.map((c) => (
-                <li key={c.Id}><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-indigo-700">{c.Name}</Link>
-                  <div className="text-slate-500">{c.Title ?? "—"}{!isDecisionMaker(c.Title, settings.decision_maker_titles) && <span className="ml-1 text-xs text-amber-700">(not a decision-maker)</span>}</div></li>))}</ul>
-                : <Empty>No contacts yet. <Link href={`/brands/${b.Id}?tab=people`} className="text-indigo-600 hover:underline">Add one</Link> or <Link href="/import" className="text-indigo-600 hover:underline">import</Link>.</Empty>}
-            </Card>
-            <Card title="Outreach by client">
-              {deals.length ? <ul className="space-y-3 text-sm">{deals.map((d) => (
-                <li key={d.Id} className="rounded-lg border border-slate-200 p-3">
-                  <div className="flex items-center justify-between gap-2"><Link href={`/deals/${d.Id}`} className="font-medium hover:text-indigo-700">{clientLabel(user, d)}</Link><Badge tone="indigo">{d.StageName}</Badge></div>
-                  <div className="mt-0.5 text-slate-500">{d.Sales_Rep__c ? `${d.Sales_Rep__c === user.rep ? "You" : d.Sales_Rep__c} since ${fmtDate(d.Started_On__c ?? d.CreatedDate)}` : "No rep (released)"} · drafts: {d.Draft_Status__c ?? "–"}</div>
-                  {(manager || (d.Sales_Rep__c && d.Sales_Rep__c === user.rep)) && <div className="mt-2 flex flex-wrap gap-1.5">
-                    {d.Sales_Rep__c && <form action={A.draftNowAction}><Hidden values={{ deal: d.Id, from }} /><Submit variant="secondary" pendingText="Starting…">Draft emails now</Submit></form>}
-                    {d.Sales_Rep__c && <form action={A.releaseAction}><Hidden values={{ deal: d.Id, from }} /><Submit variant="ghost" pendingText="…">Release</Submit></form>}
-                    {manager && <form action={A.reassignAction} className="flex items-center gap-1"><Hidden values={{ deal: d.Id, from }} />
-                      <Select name="rep" required className="w-28" placeholder="Assign…" options={USERS.filter((u) => u.rep && u.rep !== d.Sales_Rep__c).map((u) => u.rep!)} />
-                      <Submit variant="ghost" pendingText="…">Assign</Submit></form>}
-                  </div>}
-                </li>))}</ul> : <Empty>Nobody is approaching {b.Name} yet.</Empty>}
-              {b.Research_Status__c !== "Not a Fit" && (mineFirst.length ? (
-                <form action={A.startOutreachAction} className="mt-4 space-y-2 border-t border-slate-100 pt-4"><Hidden values={{ id: b.Id, from }} />
-                  <Field label="Start outreach for"><Select name="client" required defaultValue={mineFirst[0]?.Id} options={mineFirst.map((c) => ({ value: c.Id, label: `${c.Name}${c.Sales_Rep__c ? ` (${c.Sales_Rep__c})` : ""}` }))} /></Field>
-                  {manager && <Field label="Rep"><Select name="rep" required placeholder="Who runs it" options={USERS.filter((u) => u.rep).map((u) => u.rep!)} /></Field>}
-                  {(manager || user.rep) && <Submit pendingText="Starting…">Start outreach</Submit>}
-                </form>) : <p className="mt-3 text-xs text-slate-500">Every active client is already approaching {b.Name}, or has a partner in its category.</p>)}
-              {Object.entries(conflicts).filter(([, v]) => v).map(([cid, v]) => <p key={cid} className="mt-2 text-xs text-rose-700">{clients.find((c) => c.Id === cid)?.Name}: {v}</p>)}
-            </Card>
-            <Card title="Already in conversation">
+            <Card title="Already in conversation" action={<Link href={`/brands/${b.Id}?tab=activity`} className="text-sm text-turf-700 hover:underline">All activity</Link>}>
               {conversations.length ? <ul className="space-y-2.5 text-sm">{conversations.map((c) => (
-                <li key={c.contactId}><Link href={`/contacts/${c.contactId}`} className="font-medium hover:text-indigo-700">{c.contact}</Link>
-                  <div className="text-slate-500">{c.rep ? `${c.rep === user.rep ? "You" : c.rep}, ` : ""}{c.client} · {fmtDate(c.date)} · {c.status}</div>
-                  {c.rep && c.rep !== user.rep && <div className="text-xs text-indigo-700">Ask {c.rep} for an intro before emailing.</div>}</li>))}</ul>
+                <li key={c.contactId}><Link href={`/contacts/${c.contactId}`} className="font-medium hover:text-turf-700">{c.contact}</Link>
+                  <div className="text-ash-500">{c.rep ? `${c.rep === user.rep ? "You" : c.rep}, ` : ""}{c.client} · {fmtDate(c.date)} · {c.status}</div>
+                  {c.rep && c.rep !== user.rep && <div className="text-xs text-turf-700">Ask {c.rep} for an intro before emailing.</div>}</li>))}</ul>
                 : <Empty>Nobody at the agency has emailed anyone here yet.</Empty>}
             </Card>
             <Card title="What this brand wants" action={<Reveal label={<><Plus size={16} />Add</>}>
               <form action={A.addInsightAction} className="grid gap-2 p-1"><Hidden values={{ brandId: b.Id, from }} />
                 <Field label="Regions they want" hint="Comma-separated, e.g. Turkey, Middle East"><Input name="regions" /></Field>
-                <Field label="Sports"><Input name="sports" placeholder="e.g. Basketball" /></Field>
-                <Field label="Timing"><Input name="timing" placeholder="e.g. Next fiscal year" /></Field>
-                <Field label="In one sentence"><Input name="summary" placeholder="e.g. Wants Turkey, not Spain" /></Field>
+                <Field label="Sports"><Input name="sports" placeholder="e.g. Basketball…" /></Field>
+                <Field label="Timing"><Input name="timing" placeholder="e.g. Next fiscal year…" /></Field>
+                <Field label="In one sentence"><Input name="summary" placeholder="e.g. Wants Turkey, not Spain…" /></Field>
                 <Field label="Their words (optional)"><Textarea name="quote" rows={2} /></Field>
                 <div className="grid grid-cols-2 gap-2">
                   <Select name="contactId" placeholder="Who said it" options={contacts.map((c) => ({ value: c.Id, label: c.Name }))} />
@@ -143,15 +107,44 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                 <Submit>Save</Submit></form></Reveal>}>
               {insights.length ? <ul className="space-y-3 text-sm">{insights.map((i) => (
                 <li key={i.Id}>
-                  <div className="font-medium text-slate-800">{i.Summary__c ?? [i.Regions__c, i.Sports__c].filter(Boolean).join(" · ")}</div>
+                  <div className="font-medium text-ash-800">{i.Summary__c ?? [i.Regions__c, i.Sports__c].filter(Boolean).join(" · ")}</div>
                   <div className="mt-1 flex flex-wrap gap-1">{i.Regions__c && <Badge tone="violet">Regions: {i.Regions__c}</Badge>}{i.Sports__c && <Badge tone="violet">Sports: {i.Sports__c}</Badge>}{i.Timing__c && <Badge>{i.Timing__c}</Badge>}</div>
-                  {i.Quote__c && <blockquote className="mt-1 border-l-2 border-slate-200 pl-2 text-slate-600">“{i.Quote__c}”</blockquote>}
-                  <div className="mt-1 text-xs text-slate-500">{i.Contact__r?.Name ?? "Someone"} · {fmtDate(i.Captured_On__c ?? i.CreatedDate)}{i.clientName ? ` · while pitching ${i.clientName}` : ""}</div>
+                  {i.Quote__c && <blockquote className="mt-1 border-l-2 border-ash-200 pl-2 text-ash-600">“{i.Quote__c}”</blockquote>}
+                  <div className="mt-1 text-xs text-ash-500">{i.Contact__r?.Name ?? "Someone"} · {fmtDate(i.Captured_On__c ?? i.CreatedDate)}{i.clientName ? ` · while pitching ${i.clientName}` : ""}</div>
                   <form action={A.deleteInsightAction}><Hidden values={{ id: i.Id, from }} /><ConfirmSubmit confirm="Remove this?" pendingText="Removing…">Remove</ConfirmSubmit></form>
                 </li>))}</ul>
                 : <Empty>Nothing yet. Captured automatically from replies (&quot;not Spain, we want Turkey&quot;), or add what you heard on a call.</Empty>}
             </Card>
-            {history.length > 0 && <Card title="Ownership history"><ul className="space-y-1.5 text-sm text-slate-600">{history.map((x, i) => <li key={i}>{x.OldValue ?? "nobody"} → <span className="font-medium text-slate-800">{x.NewValue ?? "nobody"}</span> <span className="text-slate-400">· {fmtDate(x.CreatedDate)}</span></li>)}</ul></Card>}
+          </div>
+          <div className="space-y-6">
+            <Card title="Decision-makers" action={<Link href={`/brands/${b.Id}?tab=people`} className="text-sm text-turf-600 hover:underline">Manage</Link>}>
+              {contacts.length ? <ul className="space-y-3 text-sm">{contacts.map((c) => (
+                <li key={c.Id}><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-turf-700">{c.Name}</Link>
+                  <div className="text-ash-500">{c.Title ?? "—"}{!isDecisionMaker(c.Title, settings.decision_maker_titles) && <span className="ml-1 text-xs text-amber-700">(not a decision-maker)</span>}</div></li>))}</ul>
+                : <Empty>No contacts yet. <Link href={`/brands/${b.Id}?tab=people`} className="text-turf-600 hover:underline">Add one</Link> or <Link href="/import" className="text-turf-600 hover:underline">import</Link>.</Empty>}
+            </Card>
+            <Card title="Outreach by client">
+              {deals.length ? <ul className="space-y-3 text-sm">{deals.map((d) => (
+                <li key={d.Id} className="rounded-lg border border-ash-200 p-3">
+                  <div className="flex items-center justify-between gap-2"><Link href={`/deals/${d.Id}`} className="font-medium hover:text-turf-700">{clientLabel(user, d)}</Link><Badge tone="indigo">{d.StageName}</Badge></div>
+                  <div className="mt-0.5 text-ash-500">{d.Sales_Rep__c ? `${d.Sales_Rep__c === user.rep ? "You" : d.Sales_Rep__c} since ${fmtDate(d.Started_On__c ?? d.CreatedDate)}` : "No rep (released)"} · drafts: {d.Draft_Status__c ?? "–"}</div>
+                  {(manager || (d.Sales_Rep__c && d.Sales_Rep__c === user.rep)) && <div className="mt-2.5 flex flex-wrap items-center gap-1">
+                    {d.Sales_Rep__c && <form action={A.draftNowAction}><Hidden values={{ deal: d.Id, from }} /><Submit size="sm" variant="secondary" pendingText="Starting…">Draft emails now</Submit></form>}
+                    {d.Sales_Rep__c && <form action={A.releaseAction}><Hidden values={{ deal: d.Id, from }} /><Submit size="sm" variant="ghost" pendingText="Releasing…">Release</Submit></form>}
+                    {manager && <form action={A.reassignAction} className="flex items-center gap-1"><Hidden values={{ deal: d.Id, from }} />
+                      <Select name="rep" required aria-label="Assign to" className="w-24! py-1! text-[13px]!" placeholder="Rep…" options={USERS.filter((u) => u.rep && u.rep !== d.Sales_Rep__c).map((u) => u.rep!)} />
+                      <Submit size="sm" variant="ghost" pendingText="Assigning…">Assign</Submit></form>}
+                  </div>}
+                </li>))}</ul> : <Empty>Nobody is approaching {b.Name} yet.</Empty>}
+              {b.Research_Status__c !== "Not a Fit" && (mineFirst.length ? (
+                <form action={A.startOutreachAction} className="mt-4 space-y-2 border-t border-ash-100 pt-4"><Hidden values={{ id: b.Id, from }} />
+                  <Field label="Start outreach for"><Select name="client" required defaultValue={mineFirst[0]?.Id} options={mineFirst.map((c) => ({ value: c.Id, label: `${c.Name}${c.Sales_Rep__c ? ` (${c.Sales_Rep__c})` : ""}` }))} /></Field>
+                  {manager && <Field label="Rep"><Select name="rep" required placeholder="Who runs it" options={USERS.filter((u) => u.rep).map((u) => u.rep!)} /></Field>}
+                  {(manager || user.rep) && <Submit pendingText="Starting…">Start outreach</Submit>}
+                </form>) : <p className="mt-3 text-xs text-ash-500">Every active client is already approaching {b.Name}, or has a partner in its category.</p>)}
+              {Object.entries(conflicts).filter(([, v]) => v).map(([cid, v]) => <p key={cid} className="mt-2 text-xs text-rose-700">{clients.find((c) => c.Id === cid)?.Name}: {v}</p>)}
+            </Card>
+            {history.length > 0 && <Card title="Ownership history"><ul className="space-y-1.5 text-sm text-ash-600">{history.map((x, i) => <li key={i}>{x.OldValue ?? "nobody"} → <span className="font-medium text-ash-800">{x.NewValue ?? "nobody"}</span> <span className="text-ash-400">· {fmtDate(x.CreatedDate)}</span></li>)}</ul></Card>}
             {manager && <Card title="Danger zone"><form action={A.deleteBrandAction}><Hidden values={{ id: b.Id, from }} /><ConfirmSubmit confirm="Delete this brand, its contacts and deal?">Delete brand</ConfirmSubmit></form></Card>}
           </div>
         </div>
@@ -163,14 +156,14 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             <Reveal label={<><Plus size={16} />Add person</>}>
               <ContactForm accountId={b.Id} from={from} />
             </Reveal>} pad={false}>
-            {contacts.length ? <table className="w-full text-sm"><thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-2.5">Name</th><th className="px-5 py-2.5">Title</th><th className="px-5 py-2.5">Email</th><th className="px-5 py-2.5">Phone</th><th /></tr></thead>
-              <tbody className="divide-y divide-slate-100">{contacts.map((c) => (
-                <tr key={c.Id}><td className="px-5 py-3"><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-indigo-700">{c.Name}</Link></td>
+            {contacts.length ? <table className="w-full text-sm"><thead className="bg-ash-50 text-left text-xs text-ash-500"><tr><th className="px-5 py-2.5">Name</th><th className="px-5 py-2.5">Title</th><th className="px-5 py-2.5">Email</th><th className="px-5 py-2.5">Phone</th><th /></tr></thead>
+              <tbody className="divide-y divide-ash-100">{contacts.map((c) => (
+                <tr key={c.Id}><td className="px-5 py-3"><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-turf-700">{c.Name}</Link></td>
                   <td className="px-5 py-3">{c.Title ?? "—"} {isDecisionMaker(c.Title, settings.decision_maker_titles) ? <Badge tone="green">Decision-maker</Badge> : null}</td>
-                  <td className="px-5 py-3">{c.Email ? <a className="inline-flex items-center gap-1 text-indigo-600 hover:underline" href={`mailto:${c.Email}`}><Mail size={13} />{c.Email}</a> : "—"}</td>
+                  <td className="px-5 py-3">{c.Email ? <a className="inline-flex items-center gap-1 text-turf-600 hover:underline" href={`mailto:${c.Email}`}><Mail size={13} />{c.Email}</a> : "—"}</td>
                   <td className="px-5 py-3">{c.Phone || c.MobilePhone ? <a className="inline-flex items-center gap-1" href={`tel:${c.Phone || c.MobilePhone}`}><Phone size={13} />{c.Phone || c.MobilePhone}</a> : "—"}</td>
-                  <td className="px-5 py-3 text-right"><Link href={`/contacts/${c.Id}`} className="text-indigo-600 hover:underline">Edit</Link></td></tr>))}</tbody></table>
-              : <div className="p-5"><Empty>No people yet. Add them here, or paste an export on <Link href="/import" className="text-indigo-600 hover:underline">Import contacts</Link>.</Empty></div>}
+                  <td className="px-5 py-3 text-right"><Link href={`/contacts/${c.Id}`} className="text-turf-600 hover:underline">Edit</Link></td></tr>))}</tbody></table>
+              : <div className="p-5"><Empty>No people yet. Add them here, or paste an export on <Link href="/import" className="text-turf-600 hover:underline">Import contacts</Link>.</Empty></div>}
           </Card>
         </div>
       )}
@@ -178,12 +171,12 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       {tab === "deal" && (deals.length ? (
         <div className="space-y-6">{deals.map((d) => (
           <div key={d.Id} className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2" title={`${d.Name.replace(/ - .*$/, "")} · ${clientLabel(user, d)}`} action={<Link href={`/deals/${d.Id}`} className="text-sm text-indigo-600 hover:underline">Full deal page</Link>}>
+            <Card className="lg:col-span-2" title={`${d.Name.replace(/ - .*$/, "")} · ${clientLabel(user, d)}`} action={<Link href={`/deals/${d.Id}`} className="text-sm text-turf-600 hover:underline">Full deal page</Link>}>
               <DealQuick dealId={d.Id} stage={d.StageName} from={from} />
-              <p className="mt-3 text-sm text-slate-500">Rep {d.Sales_Rep__c ?? "–"} · value {fmtMoney(d.Amount)} · close {fmtDate(d.CloseDate)} · next step: {d.NextStep ?? "–"}</p>
+              <p className="mt-3 text-sm text-ash-500">Rep {d.Sales_Rep__c ?? "–"} · value {fmtMoney(d.Amount)} · close {fmtDate(d.CloseDate)} · next step: {d.NextStep ?? "–"}</p>
             </Card>
             <Card title="People on the deal">
-              {d.OpportunityContactRoles?.records.length ? <ul className="space-y-2 text-sm">{d.OpportunityContactRoles.records.map((r) => <li key={r.Id}><span className="font-medium">{r.Contact.Name}</span> <span className="text-slate-500">· {r.Role ?? "—"}</span></li>)}</ul> : <Empty>Added when drafts are written.</Empty>}
+              {d.OpportunityContactRoles?.records.length ? <ul className="space-y-2 text-sm">{d.OpportunityContactRoles.records.map((r) => <li key={r.Id}><span className="font-medium">{r.Contact.Name}</span> <span className="text-ash-500">· {r.Role ?? "—"}</span></li>)}</ul> : <Empty>Added when drafts are written.</Empty>}
             </Card>
           </div>))}</div>
       ) : <Empty>No deals yet. Start outreach for a client on the Overview tab.</Empty>)}
@@ -191,26 +184,26 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       {tab === "activity" && (
         <div className="grid gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-2" title="Timeline" pad={false}>
-            {activity.length ? <ol className="divide-y divide-slate-100">{activity.map((t) => {
+            {activity.length ? <ol className="divide-y divide-ash-100">{activity.map((t) => {
               const s = statusOf(t), link = gmailLink(t.Gmail_Thread_Id__c);
               return (
                 <li key={t.Id} className="px-5 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium text-slate-800">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
-                  <div className="mt-0.5 text-xs text-slate-500">{fmtDate(t.CreatedDate)}{t.Who ? ` · ${t.Who.Name}` : ""}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}
-                    {link && <> · <a href={link} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">open in Gmail</a></>}</div>
-                  {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-indigo-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-slate-700">{t.Description}</pre></details>}
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium text-ash-800">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
+                  <div className="mt-0.5 text-xs text-ash-500">{fmtDate(t.CreatedDate)}{t.Who ? ` · ${t.Who.Name}` : ""}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}
+                    {link && <> · <a href={link} target="_blank" rel="noreferrer" className="text-turf-600 hover:underline">open in Gmail</a></>}</div>
+                  {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-turf-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-ash-50 p-3 font-sans text-ash-700">{t.Description}</pre></details>}
                 </li>);
             })}</ol> : <div className="p-5"><Empty>Nothing yet.</Empty></div>}
           </Card>
           <div className="space-y-6">
             <Card title="Add a note">
               <form action={A.addNoteAction} className="space-y-3"><Hidden values={{ whatId: b.Id, from }} />
-                <Textarea name="text" required placeholder="e.g. Met their CMO at a conference; follow up after the US launch." />
+                <Textarea name="text" required placeholder="e.g. Met their CMO at a conference; follow up after the US launch…" />
                 <Submit>Save note</Submit></form>
             </Card>
             <Card title="Add a task">
               <form action={A.createTaskAction} className="space-y-3"><Hidden values={{ whatId: deal?.Id ?? b.Id, from }} />
-                <Input name="subject" required placeholder="e.g. Call Ana about the hospitality package" />
+                <Input name="subject" required placeholder="e.g. Call Ana about the hospitality package…" />
                 <div className="grid grid-cols-2 gap-2"><Input name="due" type="date" /><Select name="priority" defaultValue="Normal" options={["High", "Normal", "Low"]} /></div>
                 <Select name="whoId" placeholder="About a person (optional)" options={contacts.map((c) => ({ value: c.Id, label: c.Name }))} />
                 <Submit>Add task</Submit></form>
@@ -227,7 +220,7 @@ function ContactForm({ accountId, from }: { accountId: string; from: string }) {
     <form action={A.createContactAction} className="grid gap-3 p-1 md:grid-cols-3"><Hidden values={{ accountId, from }} />
       <Field label="First name"><Input name="first" /></Field>
       <Field label="Last name"><Input name="last" required /></Field>
-      <Field label="Job title"><Input name="title" placeholder="e.g. Chief Marketing Officer" /></Field>
+      <Field label="Job title"><Input name="title" placeholder="e.g. Chief Marketing Officer…" /></Field>
       <Field label="Email"><Input name="email" type="email" /></Field>
       <Field label="Phone"><Input name="phone" /></Field>
       <Field label="Mobile"><Input name="mobile" /></Field>

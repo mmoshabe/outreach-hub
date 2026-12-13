@@ -17,14 +17,14 @@ export function ImportClient() {
     <div className="space-y-6">
       <form action={previewAction} className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+          <label className="cursor-pointer rounded-lg border border-ash-300 bg-white px-3.5 py-2 text-sm font-medium text-ash-700 hover:bg-ash-50">
             Upload CSV<input type="file" accept=".csv,.tsv,.txt,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
-          <span className="text-sm text-slate-500">or paste below (from Excel, Google Sheets or your enrichment tool)</span>
-          <button type="button" onClick={() => setCsv(SAMPLE)} className="ml-auto text-sm text-indigo-600 hover:underline">Show an example</button>
+          <span className="text-sm text-ash-500">or paste below (from Excel, Google Sheets or your enrichment tool)</span>
+          <button type="button" onClick={() => setCsv(SAMPLE)} className="ml-auto text-sm text-turf-600 hover:underline">Show an example</button>
         </div>
         <textarea name="csv" value={csv} onChange={(e) => setCsv(e.target.value)} rows={8} placeholder={SAMPLE} className={`${inputCls} font-mono text-xs`} />
-        <p className="text-xs text-slate-500">Columns are recognised by their header: name (or first name + last name), title, email, phone, and the brand&apos;s website or domain. If there is no domain column, the email&apos;s domain is used.</p>
+        <p className="text-xs text-ash-500">Columns are recognised by their header: name (or first name + last name), title, email, phone, and the brand&apos;s website or domain. If there is no domain column, the email&apos;s domain is used.</p>
         <Submit variant="secondary" pendingText="Checking…">Check the file</Submit>
       </form>
       {preview.error && <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{preview.error}</div>}
@@ -35,10 +35,10 @@ export function ImportClient() {
             <Badge tone="blue">{rows.filter((r) => r.status === "update").length} to update</Badge>
             <Badge tone="grey">{rows.filter((r) => r.status === "skip").length} skipped</Badge>
           </div>
-          <div className="max-h-[28rem] overflow-auto rounded-xl border border-slate-200">
-            <table className="w-full text-sm"><thead className="sticky top-0 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">Row</th><th className="px-3 py-2">Person</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Brand</th><th className="px-3 py-2">What will happen</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">{rows.map((r) => (
-                <tr key={r.line} className={r.status === "skip" ? "text-slate-400" : ""}><td className="px-3 py-2">{r.line}</td><td className="px-3 py-2">{[r.first, r.last].filter(Boolean).join(" ") || "—"}</td><td className="px-3 py-2">{r.title || "—"}</td><td className="px-3 py-2">{r.email || "—"}</td><td className="px-3 py-2">{r.brandName ?? r.domain ?? "—"}</td>
+          <div className="max-h-[28rem] overflow-auto rounded-xl border border-ash-200">
+            <table className="w-full text-sm"><thead className="sticky top-0 bg-ash-50 text-left text-xs text-ash-500"><tr><th className="px-3 py-2">Row</th><th className="px-3 py-2">Person</th><th className="px-3 py-2">Title</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Brand</th><th className="px-3 py-2">What will happen</th></tr></thead>
+              <tbody className="divide-y divide-ash-100">{rows.map((r) => (
+                <tr key={r.line} className={r.status === "skip" ? "text-ash-400" : ""}><td className="px-3 py-2">{r.line}</td><td className="px-3 py-2">{[r.first, r.last].filter(Boolean).join(" ") || "—"}</td><td className="px-3 py-2">{r.title || "—"}</td><td className="px-3 py-2">{r.email || "—"}</td><td className="px-3 py-2">{r.brandName ?? r.domain ?? "—"}</td>
                   <td className="px-3 py-2"><Badge tone={r.status === "import" ? "green" : r.status === "update" ? "blue" : "grey"}>{r.status === "import" ? "Import" : r.status === "update" ? "Update" : "Skip"}</Badge> <span className="text-xs">{r.reason}</span></td></tr>))}</tbody></table>
           </div>
           {todo.length > 0 && <form action={importAction} className="mt-4"><input type="hidden" name="rows" value={JSON.stringify(rows)} />
