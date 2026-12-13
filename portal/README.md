@@ -1,6 +1,6 @@
 # Outreach portal
 
-**Live demo:** https://outreach-hub-portal.vercel.app (fictional contacts; access code on request)
+**Live demo:** https://outreach-hub-portal.vercel.app (fictional contacts; pick a user to sign in)
 
 The front end of the whole outreach system, built for people who never open Salesforce, n8n or a spreadsheet.
 It reads and writes Salesforce (the single record) and starts the existing n8n workflows. It has no database of
@@ -26,8 +26,7 @@ its own, so prospecting data still lives in one place.
 portal can't bypass them. A manager's reassignment clears the owner first so it passes the one-rep rule. Deletes
 go to Salesforce's recycle bin. Nothing is ever sent from the portal: drafts wait in the rep's mailbox.
 
-**Sign-in (demo).** Fictional users (Sam, Priya and Mosh as reps, plus a sales manager) and one shared access
-code; the session is a signed, HttpOnly cookie. For a real team this would be the company's single sign-on, with
+**Sign-in (demo).** Pick a fictional user (Sam, Priya and Mosh as reps, or a sales manager); no password. The session is a signed, HttpOnly cookie. For a real team this would be the company's single sign-on, with
 each person mapped to their Salesforce user.
 
 **Server-side only.** Salesforce is reached with the JWT bearer flow and n8n through its secret-protected

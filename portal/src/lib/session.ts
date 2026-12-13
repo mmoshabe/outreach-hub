@@ -1,10 +1,10 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { setting } from "./config";
 
-// Demo sign-in: fictional users, one shared access code, a signed HttpOnly cookie. No real accounts.
+// Demo sign-in: fictional users, a signed HttpOnly cookie. No real accounts.
 export type Role = "rep" | "manager";
 export type User = { id: string; name: string; role: Role; rep?: string };
 
@@ -17,11 +17,6 @@ export const USERS: User[] = [
 
 const COOKIE = "outreach_session";
 const sign = (v: string) => createHmac("sha256", setting("SESSION_SECRET")).update(v).digest("base64url");
-
-export function codeMatches(code: string) {
-  const a = Buffer.from(code), b = Buffer.from(setting("DEMO_ACCESS_CODE"));
-  return a.length === b.length && timingSafeEqual(a, b);
-}
 
 export async function startSession(userId: string) {
   const until = Date.now() + 8 * 3600 * 1000;

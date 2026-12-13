@@ -3,9 +3,8 @@ import { login } from "@/lib/actions";
 import { currentUser, USERS } from "@/lib/session";
 import { Submit } from "@/components/client";
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function Login() {
   if (await currentUser()) redirect("/");
-  const { error } = await searchParams;
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-sm">
@@ -24,11 +23,6 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
               </label>
             ))}
           </fieldset>
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700">Demo access code</span>
-            <input name="code" type="password" required autoComplete="off" className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
-          </label>
-          {error && <p className="text-sm text-rose-700">That code didn&apos;t match. Try again.</p>}
           <div className="[&>button]:w-full"><Submit pendingText="Signing in…">Sign in</Submit></div>
         </form>
       </div>

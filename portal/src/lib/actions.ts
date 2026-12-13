@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import * as D from "./data";
 import { startWorkflow, type Workflow } from "./n8n";
 import { optional } from "./config";
-import { codeMatches, endSession, requireUser, startSession, USERS, type User } from "./session";
+import { endSession, requireUser, startSession, USERS, type User } from "./session";
 import { SalesforceError } from "./salesforce";
 import { parseCsv, type Signal } from "./rules";
 import { loadSettings, saveSettings, type Settings } from "./settings";
@@ -33,8 +33,8 @@ async function act(form: FormData, fn: (u: User) => Promise<string | D.Result | 
 
 /* auth */
 export async function login(form: FormData) {
-  const user = str(form, "user"), code = str(form, "code");
-  if (!USERS.some((u) => u.id === user) || !codeMatches(code)) redirect("/login?error=1");
+  const user = str(form, "user");
+  if (!USERS.some((u) => u.id === user)) redirect("/login");
   await startSession(user);
   redirect("/");
 }
