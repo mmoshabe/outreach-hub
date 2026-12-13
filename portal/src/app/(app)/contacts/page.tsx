@@ -36,7 +36,7 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
                 <tr key={c.Id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3"><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-indigo-700">{c.Name}</Link></td>
                   <td className="px-4 py-3">{c.Title ?? "—"} {isDecisionMaker(c.Title, res.titles) && <Badge tone="green">DM</Badge>}</td>
-                  <td className="px-4 py-3">{c.Account ? <Link href={`/brands/${c.Account.Id}`} className="hover:text-indigo-700">{c.Account.Name}</Link> : "—"}{c.Account?.Sales_Rep__c && <span className="ml-1 text-xs text-slate-400">({c.Account.Sales_Rep__c})</span>}</td>
+                  <td className="px-4 py-3">{c.Account ? <Link href={`/brands/${c.Account.Id}`} className="hover:text-indigo-700">{c.Account.Name}</Link> : "—"}</td>
                   <td className="px-4 py-3">{c.Email ? <a href={`mailto:${c.Email}`} className="inline-flex items-center gap-1 text-indigo-600 hover:underline"><Mail size={13} />{c.Email}</a> : "—"}</td>
                   <td className="px-4 py-3">{last ? <span className="flex items-center gap-2"><Badge tone={statusOf(last).tone}>{statusOf(last).label}</Badge><span className="text-xs text-slate-400">{fmtDate(last.CreatedDate)}</span></span> : <span className="text-slate-400">Not contacted</span>}</td>
                 </tr>

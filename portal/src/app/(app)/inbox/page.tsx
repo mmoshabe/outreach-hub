@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import { inbox, type Task } from "@/lib/data";
-import { requireUser } from "@/lib/session";
+import { inbox, listProposals, PROPOSAL, type Task } from "@/lib/data";
+import { requireUser, USERS } from "@/lib/session";
 import * as A from "@/lib/actions";
 import { Badge, Card, Empty, fmtDate, gmailLink, Hidden, Notice, PageHead, Select, signalShort, statusOf, Tabs } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -16,7 +16,7 @@ function EmailCard({ t, children }: { t: Task; children?: React.ReactNode }) {
         <div className="min-w-0">
           <div className="font-medium text-slate-900">{t.Who?.Name ?? "—"} <span className="font-normal text-slate-500">at</span> {t.Account ? <Link href={`/brands/${t.Account.Id}`} className="hover:text-indigo-700">{t.Account.Name}</Link> : "—"}</div>
           <div className="text-sm text-slate-600">{t.Subject.replace(/^(Email draft ready in your mailbox|Sent|Replied \([^)]*\)): /, "")}</div>
-          <div className="mt-0.5 text-xs text-slate-400">{fmtDate(t.CreatedDate)}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}{t.Account?.Sales_Rep__c ? ` · ${t.Account.Sales_Rep__c}` : ""}</div>
+          <div className="mt-0.5 text-xs text-slate-400">{fmtDate(t.CreatedDate)}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}</div>
         </div>
         <div className="flex items-center gap-2">
           {t.Priority === "High" && t.Status !== "Completed" && <Badge tone="red">High priority</Badge>}
@@ -33,7 +33,7 @@ function EmailCard({ t, children }: { t: Task; children?: React.ReactNode }) {
 export default async function Inbox({ searchParams }: { searchParams: Promise<{ tab?: string; notice?: string; ok?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const { emails, followups, fixes } = await inbox(user);
+  const [{ emails, followups, fixes }, proposals] = await Promise.all([inbox(user), listProposals(user)]);
   const drafts = emails.filter((t) => t.Outreach_Status__c === "Drafted");
   const waiting = emails.filter((t) => t.Outreach_Status__c === "Sent");
   const replies = emails.filter((t) => t.Outreach_Status__c === "Replied");
@@ -49,6 +49,20 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
         <form action={A.runWorkflowAction}><Hidden values={{ workflow: "replies", from }} /><Submit variant="secondary" pendingText="Checking…">Check mailboxes now</Submit></form>
       </PageHead>
       <Notice text={sp.notice} ok={sp.ok} />
+      {proposals.length > 0 && <Card className="mb-6" title={`Waiting for your approval (${proposals.length})`} pad={false}>
+        <ul className="divide-y divide-slate-100">{proposals.map(({ task: t, p }) => (
+          <li key={t.Id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+            <div className="min-w-0 max-w-2xl">
+              <div className="font-medium text-slate-900"><Badge tone="violet">From Claude</Badge> <span className="ml-1">{t.Subject.replace(PROPOSAL, "").replace(/^./, (c) => c.toUpperCase())}</span></div>
+              <p className="mt-1 text-sm text-slate-600">{p!.why}</p>
+              <div className="mt-1 text-xs text-slate-400">Asked by {USERS.find((u) => u.id === p!.by)?.name ?? p!.by} · {fmtDate(t.CreatedDate)}{t.Account ? <> · <Link href={`/brands/${t.Account.Id}`} className="hover:text-indigo-700">{t.Account.Name}</Link></> : null}</div>
+            </div>
+            <div className="flex gap-2">
+              <form action={A.decideProposalAction}><Hidden values={{ id: t.Id, decision: "approve", from }} /><Submit pendingText="Approving…">Approve</Submit></form>
+              <form action={A.decideProposalAction}><Hidden values={{ id: t.Id, decision: "reject", from }} /><Submit variant="ghost" pendingText="…">Reject</Submit></form>
+            </div>
+          </li>))}</ul>
+      </Card>}
       <Tabs active={tab} items={[
         { key: "followup", href: "/inbox?tab=followup", label: `Follow up (${openFollow.length})` },
         { key: "drafts", href: "/inbox?tab=drafts", label: `Drafts to send (${drafts.length})` },

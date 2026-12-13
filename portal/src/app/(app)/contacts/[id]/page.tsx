@@ -32,7 +32,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
                 <div><dt className="text-slate-500">Email</dt><dd>{c.Email ? <a className="inline-flex items-center gap-1 text-indigo-600 hover:underline" href={`mailto:${c.Email}`}><Mail size={13} />{c.Email}</a> : "—"}</dd></div>
                 <div><dt className="text-slate-500">Phone</dt><dd>{c.Phone ? <a className="inline-flex items-center gap-1" href={`tel:${c.Phone}`}><Phone size={13} />{c.Phone}</a> : "—"}</dd></div>
                 <div><dt className="text-slate-500">Mobile</dt><dd>{c.MobilePhone ?? "—"}</dd></div>
-                <div><dt className="text-slate-500">Brand owner</dt><dd>{c.Account?.Sales_Rep__c ?? "Nobody yet"}</dd></div>
+                
                 {c.Description && <div className="md:col-span-2"><dt className="text-slate-500">Notes</dt><dd className="whitespace-pre-wrap">{c.Description}</dd></div>}
               </dl>}>
               <ContactFields c={c} brands={brands} action={A.updateContactAction} from={from} submit="Save contact" />

@@ -16,7 +16,7 @@ export default async function Automations({ searchParams }: { searchParams: Prom
     { key: "contacts", name: "Import from the inbox sheet", when: "Every 15 minutes", cost: "Free", last: a.contact, lastLabel: "Newest contact",
       what: "Reads new rows in the shared inbox sheet, keeps decision-makers only, stores each person once on their brand, and writes each row's outcome back to the sheet.", enabled: true },
     { key: "drafts", name: "Draft first emails", when: "Every 5 minutes", cost: "About $0.005 per draft", last: a.draft, lastLabel: "Latest draft",
-      what: "For every newly claimed brand, Claude drafts a personal first email to each decision-maker from the brand's sourced facts. Code checks it; a passing draft goes to the owner's mailbox Drafts, never sent.", enabled: true },
+      what: "When a rep starts outreach to a brand for a client, Claude drafts a personal first email to each decision-maker from the brand's sourced facts, the client's pitch and the openings that have worked best across all clients. Anyone a colleague is already talking to gets an intro task instead of a cold email. Code checks it; a passing draft goes to the owner's mailbox Drafts, never sent.", enabled: true },
     { key: "replies", name: "Track sends and replies", when: "Every 10 minutes", cost: "Under $0.01 per reply", last: a.reply, lastLabel: "Latest send or reply",
       what: "Opens only the email threads it created. Marks emails as sent once the rep sends them; when a contact replies, Claude reads it, records the outcome for the team, and gives the rep a follow-up task.", enabled: true },
   ];

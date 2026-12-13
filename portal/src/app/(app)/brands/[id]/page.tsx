@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Mail, Phone, Plus } from "lucide-react";
-import { getBrand, STAGES } from "@/lib/data";
+import { clientLabel, getBrand, OPEN_STAGES, STAGES } from "@/lib/data";
 import { requireUser, USERS } from "@/lib/session";
-import { holder, isDecisionMaker, parseSignals } from "@/lib/rules";
+import { isDecisionMaker, parseSignals } from "@/lib/rules";
 import { loadSettings } from "@/lib/settings";
 import { picklists } from "@/lib/salesforce";
 import * as A from "@/lib/actions";
@@ -16,14 +16,18 @@ type SP = { tab?: string; notice?: string; ok?: string };
 export default async function BrandPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const user = await requireUser();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const [found, settings, acc] = await Promise.all([getBrand(id), loadSettings(), picklists("Account")]);
+  const [found, settings, acc] = await Promise.all([getBrand(id, user), loadSettings(), picklists("Account")]);
   if (!found) notFound();
-  const { brand: b, contacts, deals, tasks, history } = found;
+  const { brand: b, contacts, deals: allDeals, tasks, history, conversations, insights, clients, conflicts } = found;
+  const deals = allDeals.filter((d) => d.Client__c);
   const tab = sp.tab ?? "overview";
   const from = `/brands/${b.Id}?tab=${tab}`;
-  const h = holder(b), mine = !!user.rep && h === user.rep, manager = user.role === "manager";
+  const manager = user.role === "manager";
+  const active = deals.filter((d) => d.Sales_Rep__c && OPEN_STAGES.includes(d.StageName));
+  const startable = clients.filter((c) => c.Active__c && !conflicts[c.Id] && !deals.some((d) => d.Client__c === c.Id && d.Sales_Rep__c));
+  const mineFirst = [...startable].sort((x, y) => +(y.Sales_Rep__c === user.rep) - +(x.Sales_Rep__c === user.rep));
   const signals = parseSignals(b.Prospect_Signals__c);
-  const deal = deals[0];
+  const deal = deals.find((d) => d.Sales_Rep__c === user.rep) ?? deals[0];
   const emails = tasks.filter((t) => t.Outreach_Status__c);
   const activity = tasks;
   return (
@@ -40,20 +44,13 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
               {(b.BillingCity || b.BillingCountry) && <span>· {[b.BillingCity, b.BillingCountry].filter(Boolean).join(", ")}</span>}
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
-              {b.Prospect_Conflict__c ? <Badge tone="red">{b.Prospect_Conflict__c}</Badge> : h ? <Badge tone={mine ? "green" : "blue"}>Owner: {mine ? "you" : h} since {fmtDate(b.Claimed_On__c)}</Badge> : <Badge>Free to claim</Badge>}
+              {active.length ? active.map((d) => <Badge key={d.Id} tone={d.Sales_Rep__c === user.rep ? "green" : "blue"}>{d.Sales_Rep__c === user.rep ? "You" : d.Sales_Rep__c} · {clientLabel(user, d)}</Badge>) : <Badge>Not approached yet</Badge>}
               {b.Research_Status__c && <Badge tone={b.Research_Status__c === "Not a Fit" ? "grey" : "indigo"}>{b.Research_Status__c}</Badge>}
               {b.Last_Outreach__c && <Badge>Last outreach {fmtDate(b.Last_Outreach__c)}</Badge>}
             </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {user.rep && !mine && !b.Prospect_Conflict__c && <form action={A.claimAction}><Hidden values={{ id: b.Id, from }} /><Submit pendingText="Claiming…">Claim brand</Submit></form>}
-          {(mine || (manager && h)) && deal && <form action={A.draftNowAction}><Hidden values={{ id: b.Id, from }} /><Submit variant="secondary" pendingText="Starting…">Draft emails now</Submit></form>}
-          {(mine || (manager && b.Sales_Rep__c)) && <form action={A.releaseAction}><Hidden values={{ id: b.Id, from }} /><Submit variant="secondary" pendingText="Releasing…">Release</Submit></form>}
-          {manager && !b.Prospect_Conflict__c && (
-            <form action={A.reassignAction} className="flex items-center gap-1"><Hidden values={{ id: b.Id, from }} />
-              <Select name="rep" required className="w-36" placeholder="Assign to…" options={USERS.filter((u) => u.rep && u.rep !== h).map((u) => u.rep!)} />
-              <Submit variant="secondary" pendingText="…">Assign</Submit></form>)}
           {b.Research_Status__c !== "Not a Fit"
             ? <form action={A.brandStatusAction}><Hidden values={{ id: b.Id, from, status: "Not a Fit" }} /><Submit variant="ghost" pendingText="…">Not a fit</Submit></form>
             : <form action={A.brandStatusAction}><Hidden values={{ id: b.Id, from, status: "Researched" }} /><Submit variant="ghost" pendingText="…">Back on the list</Submit></form>}
@@ -63,7 +60,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       <Tabs active={tab} items={[
         { key: "overview", href: `/brands/${b.Id}?tab=overview`, label: "Overview" },
         { key: "people", href: `/brands/${b.Id}?tab=people`, label: `People (${contacts.length})` },
-        { key: "deal", href: `/brands/${b.Id}?tab=deal`, label: "Deal" },
+        { key: "deal", href: `/brands/${b.Id}?tab=deal`, label: `Deals (${deals.length})` },
         { key: "activity", href: `/brands/${b.Id}?tab=activity`, label: `Activity (${activity.length})` },
       ]} />
 
@@ -94,7 +91,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
               {emails.length ? <ul className="divide-y divide-slate-100">{emails.map((t) => {
                 const s = statusOf(t);
                 return <li key={t.Id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"><span><span className="font-medium">{t.Who?.Name}</span> <span className="text-slate-500">· {t.Subject.replace(/^(Email draft ready in your mailbox|Sent|Replied \([^)]*\)): /, "")}</span></span><Badge tone={s.tone}>{s.label}</Badge></li>;
-              })}</ul> : <Empty>{h ? "Drafts appear here a few minutes after the claim." : "Claim the brand to draft first emails to its decision-makers."}</Empty>}
+              })}</ul> : <Empty>{active.length ? "Drafts appear here a few minutes after outreach starts." : "Start outreach for a client to draft first emails to its decision-makers."}</Empty>}
             </Card>
           </div>
           <div className="space-y-6">
@@ -104,14 +101,55 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                   <div className="text-slate-500">{c.Title ?? "—"}{!isDecisionMaker(c.Title, settings.decision_maker_titles) && <span className="ml-1 text-xs text-amber-700">(not a decision-maker)</span>}</div></li>))}</ul>
                 : <Empty>No contacts yet. <Link href={`/brands/${b.Id}?tab=people`} className="text-indigo-600 hover:underline">Add one</Link> or <Link href="/import" className="text-indigo-600 hover:underline">import</Link>.</Empty>}
             </Card>
-            <Card title="Deal">
-              {deal ? <dl className="space-y-1.5 text-sm">
-                <div className="flex justify-between gap-2"><dt className="text-slate-500">Stage</dt><dd><Badge tone="indigo">{deal.StageName}</Badge></dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-slate-500">Value</dt><dd>{fmtMoney(deal.Amount)}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-slate-500">Close</dt><dd>{fmtDate(deal.CloseDate)}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-slate-500">Drafts</dt><dd>{deal.Draft_Status__c ?? "–"}</dd></div>
-                <Link href={`/deals/${deal.Id}`} className="mt-2 inline-block text-indigo-600 hover:underline">Open deal</Link>
-              </dl> : <Empty>A deal opens when a rep claims the brand.</Empty>}
+            <Card title="Outreach by client">
+              {deals.length ? <ul className="space-y-3 text-sm">{deals.map((d) => (
+                <li key={d.Id} className="rounded-lg border border-slate-200 p-3">
+                  <div className="flex items-center justify-between gap-2"><Link href={`/deals/${d.Id}`} className="font-medium hover:text-indigo-700">{clientLabel(user, d)}</Link><Badge tone="indigo">{d.StageName}</Badge></div>
+                  <div className="mt-0.5 text-slate-500">{d.Sales_Rep__c ? `${d.Sales_Rep__c === user.rep ? "You" : d.Sales_Rep__c} since ${fmtDate(d.Started_On__c ?? d.CreatedDate)}` : "No rep (released)"} · drafts: {d.Draft_Status__c ?? "–"}</div>
+                  {(manager || (d.Sales_Rep__c && d.Sales_Rep__c === user.rep)) && <div className="mt-2 flex flex-wrap gap-1.5">
+                    {d.Sales_Rep__c && <form action={A.draftNowAction}><Hidden values={{ deal: d.Id, from }} /><Submit variant="secondary" pendingText="Starting…">Draft emails now</Submit></form>}
+                    {d.Sales_Rep__c && <form action={A.releaseAction}><Hidden values={{ deal: d.Id, from }} /><Submit variant="ghost" pendingText="…">Release</Submit></form>}
+                    {manager && <form action={A.reassignAction} className="flex items-center gap-1"><Hidden values={{ deal: d.Id, from }} />
+                      <Select name="rep" required className="w-28" placeholder="Assign…" options={USERS.filter((u) => u.rep && u.rep !== d.Sales_Rep__c).map((u) => u.rep!)} />
+                      <Submit variant="ghost" pendingText="…">Assign</Submit></form>}
+                  </div>}
+                </li>))}</ul> : <Empty>Nobody is approaching {b.Name} yet.</Empty>}
+              {b.Research_Status__c !== "Not a Fit" && (mineFirst.length ? (
+                <form action={A.startOutreachAction} className="mt-4 space-y-2 border-t border-slate-100 pt-4"><Hidden values={{ id: b.Id, from }} />
+                  <Field label="Start outreach for"><Select name="client" required defaultValue={mineFirst[0]?.Id} options={mineFirst.map((c) => ({ value: c.Id, label: `${c.Name}${c.Sales_Rep__c ? ` (${c.Sales_Rep__c})` : ""}` }))} /></Field>
+                  {manager && <Field label="Rep"><Select name="rep" required placeholder="Who runs it" options={USERS.filter((u) => u.rep).map((u) => u.rep!)} /></Field>}
+                  {(manager || user.rep) && <Submit pendingText="Starting…">Start outreach</Submit>}
+                </form>) : <p className="mt-3 text-xs text-slate-500">Every active client is already approaching {b.Name}, or has a partner in its category.</p>)}
+              {Object.entries(conflicts).filter(([, v]) => v).map(([cid, v]) => <p key={cid} className="mt-2 text-xs text-rose-700">{clients.find((c) => c.Id === cid)?.Name}: {v}</p>)}
+            </Card>
+            <Card title="Already in conversation">
+              {conversations.length ? <ul className="space-y-2.5 text-sm">{conversations.map((c) => (
+                <li key={c.contactId}><Link href={`/contacts/${c.contactId}`} className="font-medium hover:text-indigo-700">{c.contact}</Link>
+                  <div className="text-slate-500">{c.rep ? `${c.rep === user.rep ? "You" : c.rep}, ` : ""}{c.client} · {fmtDate(c.date)} · {c.status}</div>
+                  {c.rep && c.rep !== user.rep && <div className="text-xs text-indigo-700">Ask {c.rep} for an intro before emailing.</div>}</li>))}</ul>
+                : <Empty>Nobody at the agency has emailed anyone here yet.</Empty>}
+            </Card>
+            <Card title="What this brand wants" action={<Reveal label={<><Plus size={16} />Add</>}>
+              <form action={A.addInsightAction} className="grid gap-2 p-1"><Hidden values={{ brandId: b.Id, from }} />
+                <Field label="Regions they want" hint="Comma-separated, e.g. Turkey, Middle East"><Input name="regions" /></Field>
+                <Field label="Sports"><Input name="sports" placeholder="e.g. Basketball" /></Field>
+                <Field label="Timing"><Input name="timing" placeholder="e.g. Next fiscal year" /></Field>
+                <Field label="In one sentence"><Input name="summary" placeholder="e.g. Wants Turkey, not Spain" /></Field>
+                <Field label="Their words (optional)"><Textarea name="quote" rows={2} /></Field>
+                <div className="grid grid-cols-2 gap-2">
+                  <Select name="contactId" placeholder="Who said it" options={contacts.map((c) => ({ value: c.Id, label: c.Name }))} />
+                  <Select name="kind" defaultValue="Not now" options={["Interested", "Not now", "Not interested"]} /></div>
+                <Select name="clientId" placeholder="While pitching (optional)" options={clients.map((c) => ({ value: c.Id, label: c.Name }))} />
+                <Submit>Save</Submit></form></Reveal>}>
+              {insights.length ? <ul className="space-y-3 text-sm">{insights.map((i) => (
+                <li key={i.Id}>
+                  <div className="font-medium text-slate-800">{i.Summary__c ?? [i.Regions__c, i.Sports__c].filter(Boolean).join(" · ")}</div>
+                  <div className="mt-1 flex flex-wrap gap-1">{i.Regions__c && <Badge tone="violet">Regions: {i.Regions__c}</Badge>}{i.Sports__c && <Badge tone="violet">Sports: {i.Sports__c}</Badge>}{i.Timing__c && <Badge>{i.Timing__c}</Badge>}</div>
+                  {i.Quote__c && <blockquote className="mt-1 border-l-2 border-slate-200 pl-2 text-slate-600">“{i.Quote__c}”</blockquote>}
+                  <div className="mt-1 text-xs text-slate-500">{i.Contact__r?.Name ?? "Someone"} · {fmtDate(i.Captured_On__c ?? i.CreatedDate)}{i.clientName ? ` · while pitching ${i.clientName}` : ""}</div>
+                  <form action={A.deleteInsightAction}><Hidden values={{ id: i.Id, from }} /><ConfirmSubmit confirm="Remove this?" pendingText="Removing…">Remove</ConfirmSubmit></form>
+                </li>))}</ul>
+                : <Empty>Nothing yet. Captured automatically from replies (&quot;not Spain, we want Turkey&quot;), or add what you heard on a call.</Empty>}
             </Card>
             {history.length > 0 && <Card title="Ownership history"><ul className="space-y-1.5 text-sm text-slate-600">{history.map((x, i) => <li key={i}>{x.OldValue ?? "nobody"} → <span className="font-medium text-slate-800">{x.NewValue ?? "nobody"}</span> <span className="text-slate-400">· {fmtDate(x.CreatedDate)}</span></li>)}</ul></Card>}
             {manager && <Card title="Danger zone"><form action={A.deleteBrandAction}><Hidden values={{ id: b.Id, from }} /><ConfirmSubmit confirm="Delete this brand, its contacts and deal?">Delete brand</ConfirmSubmit></form></Card>}
@@ -137,17 +175,18 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         </div>
       )}
 
-      {tab === "deal" && (deal ? (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2" title={deal.Name} action={<Link href={`/deals/${deal.Id}`} className="text-sm text-indigo-600 hover:underline">Full deal page</Link>}>
-            <DealQuick dealId={deal.Id} stage={deal.StageName} from={from} />
-            <p className="mt-3 text-sm text-slate-500">Value {fmtMoney(deal.Amount)} · close {fmtDate(deal.CloseDate)} · next step: {deal.NextStep ?? "–"}</p>
-          </Card>
-          <Card title="People on the deal">
-            {deal.OpportunityContactRoles?.records.length ? <ul className="space-y-2 text-sm">{deal.OpportunityContactRoles.records.map((r) => <li key={r.Id}><span className="font-medium">{r.Contact.Name}</span> <span className="text-slate-500">· {r.Role ?? "—"}</span></li>)}</ul> : <Empty>Added when drafts are written.</Empty>}
-          </Card>
-        </div>
-      ) : <Empty>No deal yet. A deal opens automatically when a rep claims {b.Name}.</Empty>)}
+      {tab === "deal" && (deals.length ? (
+        <div className="space-y-6">{deals.map((d) => (
+          <div key={d.Id} className="grid gap-6 lg:grid-cols-3">
+            <Card className="lg:col-span-2" title={`${d.Name.replace(/ - .*$/, "")} · ${clientLabel(user, d)}`} action={<Link href={`/deals/${d.Id}`} className="text-sm text-indigo-600 hover:underline">Full deal page</Link>}>
+              <DealQuick dealId={d.Id} stage={d.StageName} from={from} />
+              <p className="mt-3 text-sm text-slate-500">Rep {d.Sales_Rep__c ?? "–"} · value {fmtMoney(d.Amount)} · close {fmtDate(d.CloseDate)} · next step: {d.NextStep ?? "–"}</p>
+            </Card>
+            <Card title="People on the deal">
+              {d.OpportunityContactRoles?.records.length ? <ul className="space-y-2 text-sm">{d.OpportunityContactRoles.records.map((r) => <li key={r.Id}><span className="font-medium">{r.Contact.Name}</span> <span className="text-slate-500">· {r.Role ?? "—"}</span></li>)}</ul> : <Empty>Added when drafts are written.</Empty>}
+            </Card>
+          </div>))}</div>
+      ) : <Empty>No deals yet. Start outreach for a client on the Overview tab.</Empty>)}
 
       {tab === "activity" && (
         <div className="grid gap-6 lg:grid-cols-3">

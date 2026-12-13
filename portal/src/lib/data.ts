@@ -1,8 +1,8 @@
 import "server-only";
 import { composite, isId, query, sf, soqlString as q } from "./salesforce";
-import { CLAIM_DAYS, conflictFor, emailDomain, formatSignals, holder, isDecisionMaker, normDomain, parseSignals, score, type Signal } from "./rules";
+import { CLAIM_DAYS, conflictFor, emailDomain, formatSignals, isDecisionMaker, normDomain, parseSignals, score, type Signal } from "./rules";
 import { loadSettings, type Settings } from "./settings";
-import type { User } from "./session";
+import { USERS, type User } from "./session";
 
 // Every read and write goes to Salesforce, the single record. The portal keeps nothing of its own.
 
@@ -29,6 +29,8 @@ export type Deal = {
   Id: string; Name: string; StageName: string; Amount: number | null; CloseDate: string; NextStep: string | null;
   Description: string | null; Partnership_Tier__c: string | null; Draft_Status__c: string | null; Probability: number | null;
   AccountId: string; Account?: { Id: string; Name: string; Sales_Rep__c: string | null } | null; LastModifiedDate: string;
+  Client__c: string | null; Client__r: { Name: string; Confidential__c: boolean; Sales_Rep__c: string | null } | null;
+  Sales_Rep__c: string | null; Started_On__c: string | null; CreatedDate?: string;
   OpportunityContactRoles?: { records: { Id: string; ContactId: string; Role: string | null; Contact: { Name: string; Title: string | null } }[] } | null;
 };
 export type Task = {
@@ -44,7 +46,32 @@ const BRAND = "Id, Name, Website, Website_Domain__c, Industry, Description, Bill
   "Sales_Rep__c, Claimed_On__c, Last_Outreach__c, CreatedDate";
 const CONTACT = "Id, FirstName, LastName, Name, Title, Email, Phone, MobilePhone, Description, AccountId, Account.Id, Account.Name, Account.Sales_Rep__c, CreatedDate";
 const DEAL = "Id, Name, StageName, Amount, CloseDate, NextStep, Description, Partnership_Tier__c, Draft_Status__c, Probability, " +
-  "AccountId, Account.Id, Account.Name, Account.Sales_Rep__c, LastModifiedDate";
+  "AccountId, Account.Id, Account.Name, Account.Sales_Rep__c, LastModifiedDate, CreatedDate, Client__c, Client__r.Name, Client__r.Confidential__c, " +
+  "Client__r.Sales_Rep__c, Sales_Rep__c, Started_On__c";
+const CLIENT = "Id, Name, Sport__c, Region__c, Pitch__c, Ask__c, Partner_Categories__c, Confidential__c, Sales_Rep__c, Active__c, CreatedDate";
+const INSIGHT = "Id, Name, Account__c, Account__r.Name, Contact__c, Contact__r.Name, Contact__r.Title, Client__c, Client__r.Name, " +
+  "Client__r.Confidential__c, Client__r.Sales_Rep__c, Kind__c, Regions__c, Sports__c, Timing__c, Summary__c, Quote__c, Captured_On__c, CreatedDate";
+
+export type Client = {
+  Id: string; Name: string; Sport__c: string | null; Region__c: string | null; Pitch__c: string | null; Ask__c: string | null;
+  Partner_Categories__c: string | null; Confidential__c: boolean; Sales_Rep__c: string | null; Active__c: boolean; CreatedDate: string;
+};
+export type Insight = {
+  Id: string; Name: string; Account__c: string; Account__r: { Name: string } | null; Contact__c: string | null;
+  Contact__r: { Name: string; Title: string | null } | null; Client__c: string | null;
+  Client__r: { Name: string; Confidential__c: boolean; Sales_Rep__c: string | null } | null; Kind__c: string | null;
+  Regions__c: string | null; Sports__c: string | null; Timing__c: string | null; Summary__c: string | null; Quote__c: string | null;
+  Captured_On__c: string | null; CreatedDate: string;
+};
+
+/** A confidential client is only named to the manager and the reps who work it. */
+export function canSee(user: User, c: { Confidential__c: boolean; Sales_Rep__c: string | null } | null | undefined, dealRep?: string | null) {
+  return !c || !c.Confidential__c || user.role === "manager" || (!!user.rep && (c.Sales_Rep__c === user.rep || dealRep === user.rep));
+}
+export const clientLabel = (user: User, d: { Client__r: Deal["Client__r"]; Sales_Rep__c?: string | null }) =>
+  !d.Client__r ? "No client" : canSee(user, d.Client__r, d.Sales_Rep__c) ? d.Client__r.Name : "another client (confidential)";
+/** Tasks, deals and contacts on the user's deals (ownership is per brand x client). */
+const myDeals = (rep: string) => `(SELECT Id FROM Opportunity WHERE Sales_Rep__c = ${q(rep)})`;
 const TASK = "Id, Subject, Status, Priority, CreatedDate, ActivityDate, Description, Outreach_Status__c, Reply_Outcome__c, " +
   "Lead_Angle__c, Gmail_Thread_Id__c, WhoId, WhatId, LastModifiedDate, Who.Name, What.Name, What.Type, Account.Id, Account.Name, Account.Sales_Rep__c";
 
@@ -61,29 +88,50 @@ export async function listBrands(f: BrandFilter, user: User) {
   if (f.status === "not_a_fit") where.push("Research_Status__c = 'Not a Fit'");
   else if (f.status !== "all") where.push("(Research_Status__c = null OR Research_Status__c != 'Not a Fit')");
   const order = f.sort === "name" ? "Name" : f.sort === "recent" ? "CreatedDate DESC" : f.sort === "outreach" ? "Last_Outreach__c DESC NULLS LAST" : "Prospect_Score__c DESC, Name";
-  // Ownership depends on the 60-day rule, so it is filtered after reading.
-  let rows = await query<Brand>(`SELECT ${BRAND}, (SELECT Id FROM Contacts) FROM Account WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT 2000`);
-  const owner = f.owner === "mine" ? user.rep ?? "__none" : f.owner;
-  if (owner === "free") rows = rows.filter((b) => !holder(b) && !b.Prospect_Conflict__c);
-  else if (owner === "claimed") rows = rows.filter((b) => holder(b));
-  else if (owner === "conflict") rows = rows.filter((b) => b.Prospect_Conflict__c);
-  else if (owner && owner !== "all") rows = rows.filter((b) => holder(b) === owner);
+  const [all, deals] = await Promise.all([
+    query<Brand>(`SELECT ${BRAND}, (SELECT Id FROM Contacts) FROM Account WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT 2000`),
+    openDeals(),
+  ]);
+  // Who is approaching each brand, and for which client (one brand can be pitched for several clients).
+  const byBrand = new Map<string, Deal[]>();
+  for (const d of deals) byBrand.set(d.AccountId, [...(byBrand.get(d.AccountId) ?? []), d]);
+  const active = (b: Brand) => (byBrand.get(b.Id) ?? []).filter((d) => d.Sales_Rep__c);
+  let rows = all;
+  if (f.owner === "free") rows = rows.filter((b) => !active(b).length);
+  else if (f.owner === "claimed") rows = rows.filter((b) => active(b).length);
+  else if (f.owner === "mine") rows = rows.filter((b) => active(b).some((d) => d.Sales_Rep__c === user.rep));
+  else if (f.owner && f.owner !== "all") rows = rows.filter((b) => active(b).some((d) => d.Sales_Rep__c === f.owner || d.Client__c === f.owner));
   const page = Math.max(1, f.page || 1);
-  return { total: rows.length, page, pages: Math.max(1, Math.ceil(rows.length / PAGE)), rows: rows.slice((page - 1) * PAGE, page * PAGE) };
+  const shown = rows.slice((page - 1) * PAGE, page * PAGE);
+  return { total: rows.length, page, pages: Math.max(1, Math.ceil(rows.length / PAGE)), rows: shown,
+    deals: Object.fromEntries(shown.map((b) => [b.Id, active(b).map((d) => ({ rep: d.Sales_Rep__c, client: clientLabel(user, d) }))])) };
 }
 
-export async function getBrand(id: string) {
+export async function getBrand(id: string, user: User) {
   if (!isId(id)) return null;
   const [b] = await query<Brand>(`SELECT ${BRAND} FROM Account WHERE Id = ${q(id)}`);
   if (!b) return null;
-  const [contacts, deals, tasks, history] = await Promise.all([
+  const [contacts, deals, tasks, history, insights, clients] = await Promise.all([
     query<Contact>(`SELECT ${CONTACT} FROM Contact WHERE AccountId = ${q(id)} ORDER BY LastName`),
     query<Deal>(`SELECT ${DEAL}, (SELECT Id, ContactId, Role, Contact.Name, Contact.Title FROM OpportunityContactRoles) FROM Opportunity WHERE AccountId = ${q(id)} ORDER BY CreatedDate DESC`),
     query<Task>(`SELECT ${TASK} FROM Task WHERE AccountId = ${q(id)} ORDER BY CreatedDate DESC LIMIT 200`),
     query<{ Field: string; OldValue: string | null; NewValue: string | null; CreatedDate: string }>(
-      `SELECT Field, OldValue, NewValue, CreatedDate FROM AccountHistory WHERE AccountId = ${q(id)} AND Field = 'Sales_Rep__c' ORDER BY CreatedDate DESC LIMIT 20`).catch(() => []),
+      `SELECT Field, OldValue, NewValue, CreatedDate, OpportunityId, Opportunity.Name FROM OpportunityFieldHistory WHERE Opportunity.AccountId = ${q(id)} AND Field = 'Sales_Rep__c' ORDER BY CreatedDate DESC LIMIT 20`).catch(() => []),
+    query<Insight>(`SELECT ${INSIGHT} FROM Brand_Insight__c WHERE Account__c = ${q(id)} ORDER BY CreatedDate DESC`),
+    listClients(user),
   ]);
-  return { brand: b, contacts, deals, tasks, history };
+  // Who at the agency is talking to whom here, newest first: one line per person.
+  const dealOf = new Map(deals.map((d) => [d.Id, d]));
+  const seen = new Set<string>();
+  const conversations = tasks.filter((t) => t.Outreach_Status__c && t.WhoId && !seen.has(t.WhoId) && seen.add(t.WhoId)).map((t) => {
+    const d = t.WhatId ? dealOf.get(t.WhatId) : undefined;
+    return { contactId: t.WhoId!, contact: t.Who?.Name ?? "", rep: d?.Sales_Rep__c ?? null, client: d ? clientLabel(user, d) : "",
+      status: t.Reply_Outcome__c ? `Replied: ${t.Reply_Outcome__c}` : t.Outreach_Status__c === "Drafted" ? "Draft not sent yet" : "Sent, no reply yet",
+      date: t.CreatedDate, dealId: d?.Id ?? null };
+  });
+  const visibleInsights = insights.map((i) => ({ ...i, clientName: !i.Client__r ? null : canSee(user, i.Client__r) ? i.Client__r.Name : "another client (confidential)" }));
+  return { brand: b, contacts, deals, tasks, history, conversations, insights: visibleInsights, clients,
+    conflicts: Object.fromEntries(clients.map((c) => [c.Id, clientConflict(b.Industry, c)])) };
 }
 
 export type BrandInput = { name: string; website: string; industry: string; city: string; country: string; employees: string; description: string; signals: Signal[]; status?: string };
@@ -131,70 +179,157 @@ export async function deleteBrand(id: string) {
 
 export type Result = { ok: boolean; message: string };
 
-/** Same rules as the Claim Brand button in Salesforce; Salesforce's validation rules back them up. */
-export async function claimBrand(user: User, id: string): Promise<Result> {
-  if (!user.rep) return { ok: false, message: "Only reps can claim brands. Use Reassign to give a brand to a rep." };
-  const [b] = await query<Brand>(`SELECT ${BRAND} FROM Account WHERE Id = ${q(id)}`);
-  if (!b) return { ok: false, message: "Brand not found." };
-  if (b.Prospect_Conflict__c) return { ok: false, message: `${b.Prospect_Conflict__c}. Talk to the partnerships lead first.` };
-  const owner = holder(b);
-  if (owner === user.rep) return { ok: false, message: `${b.Name} is already yours.` };
-  if (owner) {
-    const since = fmt(b.Claimed_On__c);
-    await sf("POST", "/sobjects/Task", {
-      Subject: `${STOPPED}: ${user.rep} tried to claim ${b.Name}`.slice(0, 255), WhatId: b.Id, Status: "Completed", Priority: "Normal",
-      ActivityDate: today(), Description: `${user.rep} tried to claim ${b.Name} in the outreach portal; ${owner} has been working it since ${since}.`,
-    });
-    return { ok: false, message: `Already taken. ${owner} has been working ${b.Name} since ${since}. Ask ${owner} before approaching anyone there.` };
-  }
-  if (b.Sales_Rep__c) await sf("PATCH", `/sobjects/Account/${b.Id}`, { Sales_Rep__c: null }); // lapsed claim: release first
-  await assignAndOpenDeal(b, user.rep, user.name);
-  return { ok: true, message: `${b.Name} is yours. Drafts to its decision-makers will be in your mailbox within a few minutes.` };
+/** A brand in a category where the client already has a partner can't be pitched for that client. */
+export function clientConflict(industry: string | null | undefined, c: Pick<Client, "Partner_Categories__c">): string | null {
+  const cats = (c.Partner_Categories__c ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const clash = cats.find((x) => (industry ?? "").toLowerCase().includes(x));
+  return clash ? `Clashes with the client's existing ${clash} partner` : null;
 }
 
-async function assignAndOpenDeal(b: Brand, rep: string, by: string) {
-  const s = await loadSettings();
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/**
+ * Start outreach to a brand for one client. Ownership is per brand x client: two reps can approach one brand for
+ * different clients, and the drafting workflow stops a cold email to anyone already in conversation with the agency.
+ */
+export async function startOutreach(user: User, brandId: string, clientId: string, repOverride?: string): Promise<Result> {
+  const rep = repOverride && user.role === "manager" ? repOverride : user.rep;
+  if (!rep) return { ok: false, message: "Pick the rep who will run this outreach." };
+  const [[b], [c]] = await Promise.all([
+    query<Brand>(`SELECT ${BRAND} FROM Account WHERE Id = ${q(brandId)}`),
+    query<Client>(`SELECT ${CLIENT} FROM Client__c WHERE Id = ${q(clientId)}`),
+  ]);
+  if (!b) return { ok: false, message: "Brand not found." };
+  if (!c) return { ok: false, message: "Pick a client." };
+  const clash = clientConflict(b.Industry, c);
+  if (clash) return { ok: false, message: `${clash}. ${b.Name} can't be pitched for ${c.Name}.` };
+  const key = `${b.Website_Domain__c || b.Id}--${slug(c.Name)}`;
+  const [existing] = await query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Prospector_Key__c = ${q(key)} OR (AccountId = ${q(b.Id)} AND Client__c = ${q(c.Id)}) ORDER BY CreatedDate DESC LIMIT 1`);
+  if (existing?.Sales_Rep__c && existing.Sales_Rep__c !== rep && user.role !== "manager" && OPEN_STAGES.includes(existing.StageName)) {
+    const since = fmt(existing.Started_On__c ?? existing.CreatedDate);
+    await sf("POST", "/sobjects/Task", {
+      Subject: `${STOPPED}: ${rep} tried to start ${b.Name} for ${c.Name}`.slice(0, 255), WhatId: existing.Id, Status: "Completed", Priority: "Normal",
+      ActivityDate: today(), Description: `${rep} tried to start outreach to ${b.Name} for ${c.Name}; ${existing.Sales_Rep__c} has been working it since ${since}.`,
+    });
+    return { ok: false, message: `${existing.Sales_Rep__c} has been working ${b.Name} for ${c.Name} since ${since}. Ask ${existing.Sales_Rep__c} first.` };
+  }
+  if (existing?.Sales_Rep__c === rep) return { ok: false, message: `${b.Name} for ${c.Name} is already ${rep === user.rep ? "yours" : rep + "'s"}.` };
   const [rt] = await query<{ Id: string }>("SELECT Id FROM RecordType WHERE SobjectType = 'Opportunity' AND DeveloperName = 'Sponsorship'");
-  const key = `${b.Website_Domain__c || b.Id}--${s.property.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-  const [existing] = await query<{ Id: string; StageName: string }>(`SELECT Id, StageName FROM Opportunity WHERE Prospector_Key__c = ${q(key)} LIMIT 1`);
   await composite([
-    { method: "PATCH", url: `/sobjects/Account/${b.Id}`, referenceId: "acc", body: {
-      Sales_Rep__c: rep, Claimed_On__c: today(), Research_Status__c: "Approved", Reviewed_By__c: by } },
+    { method: "PATCH", url: `/sobjects/Account/${b.Id}`, referenceId: "acc", body: { Research_Status__c: "Approved", Reviewed_By__c: user.name } },
     existing
-      ? { method: "PATCH", url: `/sobjects/Opportunity/${existing.Id}`, referenceId: "deal", body: { Draft_Status__c: "Requested" } }
+      ? { method: "PATCH", url: `/sobjects/Opportunity/${existing.Id}`, referenceId: "deal", body: { Sales_Rep__c: rep, Started_On__c: today(), Client__c: c.Id, Draft_Status__c: "Requested" } }
       : { method: "POST", url: "/sobjects/Opportunity", referenceId: "deal", body: {
-          Name: `${b.Name} - ${s.property.name}`.slice(0, 120), AccountId: b.Id, StageName: "Research", Property__c: s.property.name,
-          Prospector_Key__c: key, CloseDate: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10),
+          Name: `${b.Name} - ${c.Name}`.slice(0, 120), AccountId: b.Id, StageName: "Research", Property__c: c.Name, Client__c: c.Id,
+          Sales_Rep__c: rep, Started_On__c: today(), Prospector_Key__c: key, CloseDate: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10),
           Draft_Status__c: "Requested", ...(rt ? { RecordTypeId: rt.Id } : {}) } },
   ]);
+  return { ok: true, message: `Outreach to ${b.Name} for ${c.Name} started (${rep}). First drafts reach ${rep === user.rep ? "your" : rep + "'s"} mailbox in a few minutes; anyone already in conversation with the agency gets an intro task instead.` };
 }
 
-export async function releaseBrand(user: User, id: string): Promise<Result> {
-  const [b] = await query<Brand>(`SELECT ${BRAND} FROM Account WHERE Id = ${q(id)}`);
-  if (!b) return { ok: false, message: "Brand not found." };
-  if (user.role !== "manager" && b.Sales_Rep__c !== user.rep) return { ok: false, message: "Only the owner or a manager can release a brand." };
-  await sf("PATCH", `/sobjects/Account/${id}`, { Sales_Rep__c: null, Claimed_On__c: null });
-  await addNote(user, { whatId: id, text: `${user.name} released ${b.Name}${b.Sales_Rep__c ? ` (was ${b.Sales_Rep__c})` : ""}.` });
-  return { ok: true, message: `${b.Name} is free to claim again.` };
+async function dealById(id: string) {
+  if (!isId(id)) return null;
+  const [d] = await query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Id = ${q(id)}`);
+  return d ?? null;
 }
 
-export async function reassignBrand(user: User, id: string, rep: string): Promise<Result> {
-  if (user.role !== "manager") return { ok: false, message: "Only a manager can reassign brands." };
-  const [b] = await query<Brand>(`SELECT ${BRAND} FROM Account WHERE Id = ${q(id)}`);
-  if (!b) return { ok: false, message: "Brand not found." };
-  if (b.Prospect_Conflict__c) return { ok: false, message: `${b.Prospect_Conflict__c}. Clear the conflict first.` };
-  // The 60-day rule blocks rep-to-rep changes; a manager hands over in two steps (release, then assign), both recorded.
-  if (b.Sales_Rep__c) await sf("PATCH", `/sobjects/Account/${id}`, { Sales_Rep__c: null });
-  await assignAndOpenDeal(b, rep, user.name);
-  await addNote(user, { whatId: id, text: `${user.name} reassigned ${b.Name} ${b.Sales_Rep__c ? `from ${b.Sales_Rep__c} ` : ""}to ${rep}.` });
-  return { ok: true, message: `${b.Name} now belongs to ${rep}. Drafts go to ${rep}'s mailbox.` };
+export async function releaseDeal(user: User, dealId: string): Promise<Result> {
+  const d = await dealById(dealId);
+  if (!d) return { ok: false, message: "Deal not found." };
+  if (user.role !== "manager" && d.Sales_Rep__c !== user.rep) return { ok: false, message: "Only the rep on this deal or a manager can release it." };
+  await sf("PATCH", `/sobjects/Opportunity/${d.Id}`, { Sales_Rep__c: null });
+  await addNote(user, { whatId: d.Id, text: `${user.name} released ${d.Name}${d.Sales_Rep__c ? ` (was ${d.Sales_Rep__c})` : ""}.` });
+  return { ok: true, message: `${d.Name} released.` };
 }
 
-export async function requestDrafts(id: string): Promise<Result> {
-  const [deal] = await query<{ Id: string }>(`SELECT Id FROM Opportunity WHERE AccountId = ${q(id)} AND Property__c != null ORDER BY CreatedDate DESC LIMIT 1`);
-  if (!deal) return { ok: false, message: "Claim the brand first: drafting starts from its deal." };
-  await sf("PATCH", `/sobjects/Opportunity/${deal.Id}`, { Draft_Status__c: "Requested" });
+export async function reassignDeal(user: User, dealId: string, rep: string): Promise<Result> {
+  if (user.role !== "manager") return { ok: false, message: "Only a manager can reassign deals." };
+  const d = await dealById(dealId);
+  if (!d) return { ok: false, message: "Deal not found." };
+  await sf("PATCH", `/sobjects/Opportunity/${d.Id}`, { Sales_Rep__c: rep, Started_On__c: today() });
+  await addNote(user, { whatId: d.Id, text: `${user.name} reassigned ${d.Name} ${d.Sales_Rep__c ? `from ${d.Sales_Rep__c} ` : ""}to ${rep}.` });
+  return { ok: true, message: `${d.Name} now belongs to ${rep}.` };
+}
+
+export async function requestDrafts(user: User, dealId: string): Promise<Result> {
+  const d = await dealById(dealId);
+  if (!d) return { ok: false, message: "Deal not found." };
+  if (!d.Sales_Rep__c) return { ok: false, message: "Start outreach first: the deal has no rep." };
+  if (user.role !== "manager" && d.Sales_Rep__c !== user.rep) return { ok: false, message: `Only ${d.Sales_Rep__c} or a manager can request drafts for this deal.` };
+  await sf("PATCH", `/sobjects/Opportunity/${d.Id}`, { Draft_Status__c: "Requested" });
   return { ok: true, message: "Drafting requested." };
+}
+
+/* ----------------------------------------------------------------- clients */
+
+/** Clients this user may see: a confidential client is hidden from reps who don't run it. */
+export async function listClients(user: User, activeOnly = false) {
+  const all = await query<Client>(`SELECT ${CLIENT} FROM Client__c${activeOnly ? " WHERE Active__c = true" : ""} ORDER BY Name`);
+  return all.filter((c) => canSee(user, c));
+}
+
+const words = (s: string | null | undefined) => (s ?? "").toLowerCase().split(/[,;/]|\band\b/).map((x) => x.trim()).filter((x) => x.length > 1);
+/** Brands that told us they want this client's region or sport, while we were pitching someone else. */
+export function matchInsights(c: Pick<Client, "Id" | "Region__c" | "Sport__c">, insights: Insight[]) {
+  const regions = words(c.Region__c), sports = words(c.Sport__c);
+  return insights.map((i) => {
+    if (i.Client__c === c.Id) return null;
+    const r = words(i.Regions__c).filter((x) => regions.some((y) => y.includes(x) || x.includes(y)));
+    const sp = words(i.Sports__c).filter((x) => sports.some((y) => y.includes(x) || x.includes(y)));
+    return r.length || sp.length ? { insight: i, why: [...r.map((x) => `wants ${x}`), ...sp.map((x) => `interested in ${x}`)] } : null;
+  }).filter(<T,>(x: T | null): x is T => !!x);
+}
+
+export async function getClient(id: string, user: User) {
+  if (!isId(id)) return null;
+  const [c] = await query<Client>(`SELECT ${CLIENT} FROM Client__c WHERE Id = ${q(id)}`);
+  if (!c || !canSee(user, c)) return null;
+  const [deals, insights] = await Promise.all([
+    query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Client__c = ${q(id)} ORDER BY LastModifiedDate DESC LIMIT 500`),
+    query<Insight>(`SELECT ${INSIGHT} FROM Brand_Insight__c ORDER BY CreatedDate DESC LIMIT 2000`),
+  ]);
+  const goBack = matchInsights(c, insights).map((m) => ({ ...m, clientName: !m.insight.Client__r ? null
+    : canSee(user, m.insight.Client__r) ? m.insight.Client__r.Name : "another client (confidential)",
+    approached: deals.some((d) => d.AccountId === m.insight.Account__c) }));
+  return { client: c, deals, goBack, mine: user.role === "manager" || c.Sales_Rep__c === user.rep };
+}
+
+export type ClientInput = { name: string; sport: string; region: string; pitch: string; ask: string; categories: string; confidential: boolean; rep: string; active: boolean };
+const clientFields = (i: ClientInput) => {
+  if (!i.name.trim()) throw new Error("Give the client a name.");
+  if (!i.pitch.trim()) throw new Error("Describe what the client offers: drafts can only use what the pitch says.");
+  return { Name: i.name.trim().slice(0, 80), Sport__c: i.sport.trim() || null, Region__c: i.region.trim() || null, Pitch__c: i.pitch.trim(),
+    Ask__c: i.ask.trim() || "a 20-minute introductory call", Partner_Categories__c: i.categories.trim() || null,
+    Confidential__c: i.confidential, Sales_Rep__c: i.rep || null, Active__c: i.active };
+};
+export async function createClient(i: ClientInput) {
+  const r: { id: string } = await sf("POST", "/sobjects/Client__c", clientFields(i));
+  return r.id;
+}
+export async function updateClient(id: string, i: ClientInput) { await sf("PATCH", `/sobjects/Client__c/${id}`, clientFields(i)); }
+export async function deleteClient(id: string) {
+  const [n] = await query<{ expr0: number }>(`SELECT COUNT(Id) FROM Opportunity WHERE Client__c = ${q(id)}`);
+  if (n?.expr0) throw new Error("This client has deals. Mark it inactive instead of deleting it.");
+  await sf("DELETE", `/sobjects/Client__c/${id}`);
+}
+
+/* ---------------------------------------------------------- brand insights */
+
+export type InsightInput = { brandId: string; contactId: string; clientId: string; kind: string; regions: string; sports: string; timing: string; summary: string; quote: string };
+export async function addInsight(i: InsightInput) {
+  if (!i.regions.trim() && !i.sports.trim() && !i.timing.trim() && !i.summary.trim()) throw new Error("Say what the brand wants: a region, sport, timing or a summary.");
+  await sf("POST", "/sobjects/Brand_Insight__c", {
+    Account__c: i.brandId, Contact__c: isId(i.contactId) ? i.contactId : null, Client__c: isId(i.clientId) ? i.clientId : null,
+    Kind__c: ["Interested", "Not now", "Not interested"].includes(i.kind) ? i.kind : "Not now", Regions__c: i.regions.trim() || null,
+    Sports__c: i.sports.trim() || null, Timing__c: i.timing.trim() || null, Summary__c: i.summary.trim().slice(0, 255) || null,
+    Quote__c: i.quote.trim() || null, Captured_On__c: today(),
+  });
+}
+export async function deleteInsight(id: string) { await sf("DELETE", `/sobjects/Brand_Insight__c/${id}`); }
+
+/** Every open deal that has a client, for ownership views. */
+async function openDeals() {
+  return query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Client__c != null AND StageName IN (${OPEN_STAGES.map(q).join(",")}) LIMIT 2000`);
 }
 
 /** Re-score every brand with the current signal weights (after the settings change). */
@@ -220,7 +355,7 @@ export async function listContacts(f: ContactFilter, user: User) {
   const where = ["AccountId != null", "Account.Prospect_Score__c != null"];
   if (f.q) where.push(`(Name LIKE ${q(`%${f.q}%`)} OR Email LIKE ${q(`%${f.q}%`)} OR Title LIKE ${q(`%${f.q}%`)} OR Account.Name LIKE ${q(`%${f.q}%`)})`);
   if (f.brand && isId(f.brand)) where.push(`AccountId = ${q(f.brand)}`);
-  if (f.dm === "mine" && user.rep) where.push(`Account.Sales_Rep__c = ${q(user.rep)}`);
+  if (f.dm === "mine" && user.rep) where.push(`AccountId IN (SELECT AccountId FROM Opportunity WHERE Sales_Rep__c = ${q(user.rep)})`);
   let rows = await query<Contact>(`SELECT ${CONTACT} FROM Contact WHERE ${where.join(" AND ")} ORDER BY Account.Name, LastName LIMIT 2000`);
   if (f.dm === "yes") rows = rows.filter((c) => isDecisionMaker(c.Title, s.decision_maker_titles));
   if (f.dm === "no") rows = rows.filter((c) => !isDecisionMaker(c.Title, s.decision_maker_titles));
@@ -340,8 +475,8 @@ export async function runImport(rows: ImportRow[], user: User) {
 /* ------------------------------------------------------------------- deals */
 
 export async function listDeals(user: User, scope: string) {
-  const mine = scope === "mine" && user.rep ? ` AND Account.Sales_Rep__c = ${q(user.rep)}` : "";
-  return query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Property__c != null${mine} ORDER BY LastModifiedDate DESC LIMIT 1000`);
+  const mine = scope === "mine" && user.rep ? ` AND Sales_Rep__c = ${q(user.rep)}` : isId(scope) ? ` AND Client__c = ${q(scope)}` : "";
+  return query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Client__c != null${mine} ORDER BY LastModifiedDate DESC LIMIT 1000`);
 }
 
 export async function getDeal(id: string) {
@@ -385,9 +520,10 @@ export async function myTasks(user: User, show: string) {
   const done = show === "done" ? "Status = 'Completed'" : "Status != 'Completed'";
   const rows = await query<Task>(`SELECT ${TASK} FROM Task WHERE ${done} AND (NOT Subject LIKE '${STOPPED}%') ` +
     `AND (NOT Subject LIKE '${NOTE}%') ORDER BY ActivityDate ASC NULLS LAST, CreatedDate DESC LIMIT 1000`);
-  // A rep's tasks: those on their brands, plus ones they added themselves (Description can't be filtered in SOQL).
-  return user.role === "manager" ? rows.slice(0, 300)
-    : rows.filter((t) => t.Account?.Sales_Rep__c === user.rep || (t.Description ?? "").includes(`for ${user.name} in the outreach portal`)).slice(0, 300);
+  if (user.role === "manager") return rows.slice(0, 300);
+  // A rep's tasks: those on their deals, plus ones they added themselves (Description can't be filtered in SOQL).
+  const deals = new Set((await query<{ Id: string }>(`SELECT Id FROM Opportunity WHERE Sales_Rep__c = ${q(user.rep ?? "")}`)).map((d) => d.Id));
+  return rows.filter((t) => (t.WhatId && deals.has(t.WhatId)) || (t.Description ?? "").includes(`for ${user.name} in the outreach portal`)).slice(0, 300);
 }
 
 export type TaskInput = { subject: string; due: string; priority: string; whatId: string; whoId: string; description: string };
@@ -421,11 +557,11 @@ export async function addNote(user: User, i: { whatId?: string; whoId?: string; 
 /* ------------------------------------------------------------------- inbox */
 
 export async function inbox(user: User) {
-  const mine = user.rep ? ` AND Account.Sales_Rep__c = ${q(user.rep)}` : "";
+  const mine = user.rep ? ` AND WhatId IN ${myDeals(user.rep)}` : "";
   const [emails, followups, fixes] = await Promise.all([
     query<Task>(`SELECT ${TASK} FROM Task WHERE Outreach_Status__c != null${mine} ORDER BY CreatedDate DESC LIMIT 500`),
     query<Task>(`SELECT ${TASK} FROM Task WHERE Subject LIKE 'Reply from %'${mine} ORDER BY CreatedDate DESC LIMIT 200`),
-    query<Task>(`SELECT ${TASK} FROM Task WHERE (Subject LIKE 'AI draft%') AND Status != 'Completed'${mine} ORDER BY CreatedDate DESC LIMIT 100`),
+    query<Task>(`SELECT ${TASK} FROM Task WHERE (Subject LIKE 'AI draft%' OR Subject LIKE 'Already in conversation%') AND Status != 'Completed'${mine} ORDER BY CreatedDate DESC LIMIT 100`),
   ]);
   return { emails, followups, fixes };
 }
@@ -441,31 +577,38 @@ export async function redraft(taskId: string): Promise<Result> {
 /* ------------------------------------------------------------- dashboards */
 
 export async function dashboard(user: User) {
-  const mine = user.rep ? ` AND Account.Sales_Rep__c = ${q(user.rep)}` : "";
-  const [tasks, free, deals, replies, brandsAll] = await Promise.all([
+  const mine = user.rep ? ` AND WhatId IN ${myDeals(user.rep)}` : "";
+  const [tasks, brands, deals, replies, clients] = await Promise.all([
     myTasks(user, "open"),
-    query<Brand>(`SELECT ${BRAND} FROM Account WHERE Prospect_Score__c != null AND Prospect_Conflict__c = null AND (Research_Status__c = null OR Research_Status__c != 'Not a Fit') ORDER BY Prospect_Score__c DESC LIMIT 200`),
-    query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Property__c != null${mine} LIMIT 1000`),
+    query<Brand>(`SELECT ${BRAND} FROM Account WHERE Prospect_Score__c != null AND (Research_Status__c = null OR Research_Status__c != 'Not a Fit') ORDER BY Prospect_Score__c DESC LIMIT 2000`),
+    query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Client__c != null${user.rep ? ` AND Sales_Rep__c = ${q(user.rep)}` : ""} LIMIT 1000`),
     query<Task>(`SELECT ${TASK} FROM Task WHERE Outreach_Status__c = 'Replied'${mine} ORDER BY LastModifiedDate DESC LIMIT 5`),
-    query<Brand>(`SELECT ${BRAND} FROM Account WHERE Prospect_Score__c != null LIMIT 2000`),
+    listClients(user, true),
   ]);
+  // Brands not yet pitched for the rep's own clients (or any client, for a manager).
+  const myClients = user.rep ? clients.filter((c) => c.Sales_Rep__c === user.rep) : clients;
+  const all = await openDeals();
+  const pitched = new Set(all.filter((d) => myClients.some((c) => c.Id === d.Client__c)).map((d) => d.AccountId));
+  const free = brands.filter((b) => !pitched.has(b.Id) && myClients.some((c) => !clientConflict(b.Industry, c))).slice(0, 6);
   return {
-    tasks, replies, deals,
-    free: free.filter((b) => !holder(b)).slice(0, 6),
-    myBrands: user.rep ? brandsAll.filter((b) => holder(b) === user.rep) : brandsAll.filter((b) => holder(b)),
-    newThisWeek: brandsAll.filter((b) => Date.now() - Date.parse(b.CreatedDate) < 7 * 86400000).length,
-    totalBrands: brandsAll.length,
+    tasks, replies, deals, free, myClients,
+    myBrands: [...new Set(deals.filter((d) => d.Sales_Rep__c && OPEN_STAGES.includes(d.StageName)).map((d) => d.AccountId))],
+    newThisWeek: brands.filter((b) => Date.now() - Date.parse(b.CreatedDate) < 7 * 86400000).length,
+    totalBrands: brands.length,
   };
 }
 
 export async function team() {
-  const [brands, tasks, stopped, deals] = await Promise.all([
+  const [brands, tasks, stopped, deals, intros, insights] = await Promise.all([
     query<Brand>(`SELECT ${BRAND} FROM Account WHERE Prospect_Score__c != null LIMIT 2000`),
     query<Task>(`SELECT ${TASK} FROM Task WHERE Outreach_Status__c != null ORDER BY CreatedDate DESC LIMIT 2000`),
     query<Task>(`SELECT ${TASK} FROM Task WHERE Subject LIKE '${STOPPED}%' ORDER BY CreatedDate DESC LIMIT 200`),
-    query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Property__c != null LIMIT 2000`),
+    query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Client__c != null LIMIT 2000`),
+    query<Task>(`SELECT ${TASK} FROM Task WHERE Subject LIKE 'Already in conversation%' ORDER BY CreatedDate DESC LIMIT 200`),
+    query<{ Id: string }>("SELECT Id FROM Brand_Insight__c LIMIT 2000"),
   ]);
-  return { brands, tasks, stopped, deals };
+  const dealOf = new Map(deals.map((d) => [d.Id, d]));
+  return { brands, tasks, stopped, deals, intros, insights: insights.length, clients: await listClients({ id: "team", name: "Team", role: "manager" }), dealOfTask: (t: Task) => (t.WhatId ? dealOf.get(t.WhatId) : undefined) };
 }
 
 export async function automationActivity() {
@@ -482,3 +625,51 @@ export async function automationActivity() {
 
 export { CLAIM_DAYS };
 export const fmt = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "–");
+
+/* ------------------------------------------------------ Claude proposals */
+// The Claude connector never acts directly: it files a proposal (a Salesforce task), and a person approves it here.
+// The task stays as the audit trail: who proposed what through Claude, who approved or rejected it, and when.
+
+export const PROPOSAL = "Claude proposal: ";
+export type Proposal =
+  | { kind: "start_outreach"; by: string; brandId: string; clientId: string; rep?: string; why: string }
+  | { kind: "brand_insight"; by: string; insight: InsightInput; why: string };
+
+export async function propose(user: User, p: Proposal, title: string, brandId: string) {
+  const r = await sf<{ id: string }>("POST", "/sobjects/Task", {
+    Subject: `${PROPOSAL}${title}`.slice(0, 255), Status: "Not Started", Priority: "Normal", WhatId: brandId,
+    Description: `${user.name} asked Claude for this. Nothing happens until someone approves it in the outreach portal.\n\nClaude's reason: ${p.why}\n\npayload: ${JSON.stringify(p)}`.slice(0, 32000),
+  });
+  return r.id;
+}
+
+const payloadOf = (t: Task): Proposal | null => {
+  const line = (t.Description ?? "").split("\n").reverse().find((l) => l.startsWith("payload: "));
+  try { return line ? JSON.parse(line.slice(9)) : null; } catch { return null; }
+};
+
+export async function listProposals(user: User, open = true) {
+  const rows = await query<Task>(`SELECT ${TASK} FROM Task WHERE Subject LIKE '${PROPOSAL}%'${open ? " AND Status != 'Completed'" : ""} ORDER BY CreatedDate DESC LIMIT 100`);
+  return rows.map((t) => ({ task: t, p: payloadOf(t) })).filter((x) => x.p && (user.role === "manager" || x.p.by === user.id));
+}
+
+export async function decideProposal(user: User, taskId: string, approve: boolean): Promise<Result> {
+  const [t] = await query<Task>(`SELECT ${TASK} FROM Task WHERE Id = ${q(taskId)} AND Subject LIKE '${PROPOSAL}%'`);
+  const p = t && payloadOf(t);
+  if (!t || !p) return { ok: false, message: "That proposal no longer exists." };
+  if (t.Status === "Completed") return { ok: false, message: "That proposal was already decided." };
+  if (user.role !== "manager" && p.by !== user.id) return { ok: false, message: "Only the person who asked Claude, or a manager, can decide this." };
+  let result: Result = { ok: true, message: "Rejected. Nothing was changed." };
+  if (approve) {
+    if (p.kind === "start_outreach") {
+      const proposer = USERS.find((u) => u.id === p.by) ?? user;
+      result = await startOutreach(user.role === "manager" ? user : proposer, p.brandId, p.clientId, user.role === "manager" ? (p.rep ?? proposer.rep) : undefined);
+    } else {
+      await addInsight(p.insight);
+      result = { ok: true, message: "Saved to the brand's memory." };
+    }
+  }
+  if (result.ok) await updateTask(t.Id, { Status: "Completed",
+    Description: `${t.Description}\n\n${approve ? "Approved" : "Rejected"} by ${user.name} on ${today()}.${approve ? ` Result: ${result.message}` : ""}`.slice(0, 32000) });
+  return result;
+}

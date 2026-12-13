@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listDeals, STAGES } from "@/lib/data";
+import { clientLabel, listClients, listDeals, STAGES } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { moveDealAction } from "@/lib/actions";
 import { Badge, fmtDate, fmtMoney, Hidden, Notice, PageHead, Tabs } from "@/components/ui";
@@ -9,13 +9,14 @@ export default async function Deals({ searchParams }: { searchParams: Promise<{ 
   const user = await requireUser();
   const sp = await searchParams;
   const scope = sp.scope ?? (user.rep ? "mine" : "all");
-  const deals = await listDeals(user, scope);
+  const [deals, clients] = await Promise.all([listDeals(user, scope), listClients(user)]);
   const from = `/deals?scope=${scope}`;
   return (
     <>
       <PageHead title="Deals" sub="Every sponsorship deal, by stage. Move a deal with the stage picker on its card; Salesforce's stage rules still apply." />
       <Notice text={sp.notice} ok={sp.ok} />
-      <Tabs active={scope} items={[...(user.rep ? [{ key: "mine", href: "/deals?scope=mine", label: "My deals" }] : []), { key: "all", href: "/deals?scope=all", label: "All deals" }]} />
+      <Tabs active={scope} items={[...(user.rep ? [{ key: "mine", href: "/deals?scope=mine", label: "My deals" }] : []), { key: "all", href: "/deals?scope=all", label: "All deals" },
+        ...clients.map((c) => ({ key: c.Id, href: `/deals?scope=${c.Id}`, label: c.Name }))]} />
       <div className="flex gap-4 overflow-x-auto pb-4">
         {STAGES.map((st) => {
           const col = deals.filter((d) => d.StageName === st);
@@ -27,7 +28,7 @@ export default async function Deals({ searchParams }: { searchParams: Promise<{ 
                   <div key={d.Id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
                     <Link href={`/deals/${d.Id}`} className="block font-medium text-slate-900 hover:text-indigo-700">{d.Account?.Name ?? d.Name}</Link>
                     <div className="mt-1 flex flex-wrap gap-1 text-xs">
-                      {d.Account?.Sales_Rep__c && <Badge tone={d.Account.Sales_Rep__c === user.rep ? "green" : "blue"}>{d.Account.Sales_Rep__c}</Badge>}
+                      {d.Sales_Rep__c && <Badge tone={d.Sales_Rep__c === user.rep ? "green" : "blue"}>{d.Sales_Rep__c}</Badge>}{d.Client__r && <Badge>{clientLabel(user, d)}</Badge>}
                       {d.Partnership_Tier__c && <Badge tone="violet">{d.Partnership_Tier__c}</Badge>}
                       {d.Draft_Status__c === "Needs Fix" && <Badge tone="red">Draft needs fix</Badge>}
                     </div>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { loadSettings } from "@/lib/settings";
 import { saveSettingsAction } from "@/lib/actions";
@@ -16,7 +17,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Card title="Signals and weights"><ul className="space-y-2 text-sm">{sig.map((x) => <li key={x.key} className="flex justify-between gap-3"><span>{x.label}</span><Badge tone="violet">+{x.weight}</Badge></li>)}</ul>
           <p className="mt-3 text-sm text-slate-500">Brands scoring {s.shortlist_min_score} or more are shortlisted.</p></Card>
         <Card title="Decision-maker titles"><div className="flex flex-wrap gap-1.5">{s.decision_maker_titles.map((t) => <span key={t} className="rounded-md bg-slate-100 px-2 py-0.5 text-xs">{t}</span>)}</div></Card>
-        <Card title="What we offer" className="lg:col-span-2"><p className="text-sm text-slate-700">{s.property.summary}</p><p className="mt-2 text-sm text-slate-500">The ask in every first email: {s.property.ask}.</p></Card>
+        <Card title="What we offer" className="lg:col-span-2"><p className="text-sm text-slate-700">Each client has its own pitch. See <Link href="/clients" className="text-indigo-600 hover:underline">Clients</Link>.</p></Card>
       </div>
     </>
   );
@@ -36,12 +37,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Card title="Who counts as a decision-maker">
           <Field label="Job titles, one per line" hint="A contact is kept if their title contains one of these (single words match whole words: 'cmo' does not match 'cmos')."><Textarea name="titles" rows={8} defaultValue={s.decision_maker_titles.join("\n")} /></Field>
         </Card>
-        <Card title={`What we offer: ${s.property.name}`}>
-          <div className="space-y-4">
-            <Field label="Pitch" hint="Claude uses this to connect each brand to something the property offers."><Textarea name="summary" rows={3} defaultValue={s.property.summary} /></Field>
-            <Field label="The ask in every first email"><Input name="ask" defaultValue={s.property.ask} /></Field>
-            <Field label="Existing partner categories" hint="Comma-separated. Brands in these industries are flagged as conflicts and can't be claimed."><Input name="partners" defaultValue={s.property.existing_partner_categories.join(", ")} /></Field>
-          </div>
+        <Card title="What we offer">
+          <p className="text-sm text-slate-600">Each client has its own pitch, ask and partner categories. Edit them on <Link href="/clients" className="text-indigo-600 hover:underline">Clients</Link>.</p>
         </Card>
         <Card title="Automation limits">
           <div className="grid gap-4 md:grid-cols-3">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getDeal, STAGES } from "@/lib/data";
+import { clientLabel, getDeal, STAGES } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { picklists } from "@/lib/salesforce";
 import * as A from "@/lib/actions";
@@ -8,7 +8,7 @@ import { Badge, Card, Empty, Field, fmtDate, fmtMoney, Hidden, Input, Notice, Pa
 import { Editable, Submit } from "@/components/client";
 
 export default async function DealPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string; ok?: string }> }) {
-  await requireUser();
+  const user = await requireUser();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const [found, opp] = await Promise.all([getDeal(id), picklists("Opportunity")]);
   if (!found) notFound();
@@ -19,7 +19,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   return (
     <>
       <PageHead back={{ href: "/deals", label: "Deals" }} title={d.Name}
-        sub={<span>{d.Account && <Link href={`/brands/${d.Account.Id}`} className="text-indigo-600 hover:underline">{d.Account.Name}</Link>}{d.Account?.Sales_Rep__c && <> · owner {d.Account.Sales_Rep__c}</>}</span>} />
+        sub={<span>{d.Account && <Link href={`/brands/${d.Account.Id}`} className="text-indigo-600 hover:underline">{d.Account.Name}</Link>}{d.Client__r && <> · for {clientLabel(user, d)}</>}{d.Sales_Rep__c && <> · rep {d.Sales_Rep__c}</>}</span>} />
       <Notice text={sp.notice} ok={sp.ok} />
       <ol className="mb-6 flex overflow-x-auto rounded-xl border border-slate-200 bg-white text-xs shadow-sm">
         {STAGES.map((s, i) => (

@@ -73,11 +73,21 @@ def claude_reply(obj, model="claude-sonnet-5-5"):
             "content": [{"type": "text", "text": json.dumps(obj)}]}
 
 
-def plan(contacts, tasks=()):
-    accs = [{"Id": "001A", "Name": "Lumio Pay", "Industry": "fintech", "Prospect_Signals__c": FACTS, "Sales_Rep__c": "Sam",
-             "Contacts": {"records": contacts}, "Tasks": {"records": [{"WhoId": t} for t in tasks]} if tasks else None}]
-    return run_js(code_of("outreachDrafts", "Plan drafts"), [{"records": accs}],
-                  {"Requested drafts": [{"records": [{"Id": "006A", "AccountId": "001A"}]}]})
+PV = {"Name": "Porto Verde FC", "Ask__c": "a 20-minute introductory call",
+      "Pitch__c": "A fictional European football club with a global fan base. Front-of-shirt, sleeve, stadium naming and "
+                  "digital partnerships are available. Matches are broadcast in 120 countries, including the US."}
+
+
+def plan(contacts, tasks=(), deals=()):
+    """tasks: (contact id, deal id, outcome) tuples of recent outreach on the brand."""
+    accs = [{"Id": "001A", "Name": "Lumio Pay", "Industry": "fintech", "Prospect_Signals__c": FACTS,
+             "Contacts": {"records": contacts}, "Opportunities": {"records": [{"Id": "006A", "Sales_Rep__c": "Sam", "Client__r": PV}, *deals]},
+             }]
+    recent = [{"WhoId": w, "WhatId": d, "AccountId": "001A", "Reply_Outcome__c": o, "Outreach_Status__c": "Replied" if o else "Sent",
+               "CreatedDate": "2026-12-01T10:00:00Z"} for w, d, o in tasks]
+    return run_js(code_of("outreachDrafts", "Plan drafts"), [{}],
+                  {"Requested drafts": [{"records": [{"Id": "006A", "AccountId": "001A", "Sales_Rep__c": "Sam", "Client__r": PV}]}],
+                   "Decision-makers and recent outreach": [{"records": accs}], "Recent outreach": [{"records": recent}]})
 
 
 ANA = {"Id": "003A", "Name": "Ana Ribeiro", "FirstName": "Ana", "Title": "Chief Marketing Officer", "Email": "ana@x.example"}
@@ -85,7 +95,7 @@ ANA = {"Id": "003A", "Name": "Ana Ribeiro", "FirstName": "Ana", "Title": "Chief 
 
 def test_plan_skips_people_already_contacted_and_blocks_brands_without_contacts():
     assert [p["contact"]["Id"] for p in plan([ANA])] == ["003A"]
-    assert plan([ANA], tasks=["003A"])[0]["mode"] == "blocked"
+    assert plan([ANA], tasks=[("003A", "006A", None)])[0]["mode"] == "blocked"
     blocked = plan([])[0]
     assert blocked["mode"] == "blocked" and "import contacts" in blocked["reason"]
     assert plan([ANA])[0]["facts"][0] == {"id": "f1", "signal": "us_expansion",
@@ -95,7 +105,7 @@ def test_plan_skips_people_already_contacted_and_blocks_brands_without_contacts(
 
 def check(body, angle="us_expansion", used=("f1", "f2")):
     p = plan([ANA])[0]
-    reqs = run_js(code_of("outreachDrafts", "Build draft requests"), [p])
+    reqs = run_js(code_of("outreachDrafts", "Build draft requests"), [p], {"What has worked": [{"records": []}]})
     assert reqs[0]["request"]["output_config"]["format"]["type"] == "json_schema"
     d = {"subject": "Lumio Pay's US launch", "body": body, "angle": angle, "facts_used": list(used)}
     return run_js(code_of("outreachDrafts", "Check drafts"), [claude_reply(d)], {"Build draft requests": reqs})[0]
@@ -199,3 +209,47 @@ def test_contact_rows_salesforce_rejected_are_not_marked_imported():
     out = run_js(code_of("outreachContacts", "Statuses for the sheet"), [{"success": False, "errors": [{"message": "bad"}]}],
                  {"Build contacts": [built]})[0]["body"]["data"]
     assert out[0]["values"][0][0] == "error"
+
+
+BB = {"Id": "006B", "Sales_Rep__c": "Priya", "Client__r": {"Name": "Bayview Breakers", "Confidential__c": False}}
+
+
+def test_someone_in_conversation_for_another_client_gets_an_intro_task_not_a_cold_email():
+    out = plan([ANA], tasks=[("003A", "006B", "Interested")], deals=[BB])
+    assert [o["mode"] for o in out] == ["coordinate"]
+    assert "Priya" in out[0]["reason"] and "Bayview Breakers" in out[0]["reason"] and "Interested" in out[0]["reason"]
+    assert out[0]["setStatus"] is True
+    rec = run_js(code_of("outreachDrafts", "Record failed or blocked"), out)[0]["body"]["compositeRequest"]
+    assert rec[0]["body"]["Subject"].startswith("Already in conversation") and rec[1]["body"] == {"Draft_Status__c": "In Conversation"}
+
+
+def test_a_confidential_client_is_never_named_to_other_reps():
+    secret = {**BB, "Client__r": {"Name": "Bayview Breakers", "Confidential__c": True}}
+    out = plan([ANA], tasks=[("003A", "006B", None)], deals=[secret])
+    assert "Bayview" not in out[0]["reason"] and "confidential" in out[0]["reason"] and "Priya" in out[0]["reason"]
+
+
+def test_drafts_use_the_deals_client_and_the_shared_playbook():
+    p = plan([ANA])[0]
+    worked = [{"Lead_Angle__c": "funding", "Outreach_Status__c": "Replied", "Reply_Outcome__c": "Interested"},
+              {"Lead_Angle__c": "us_expansion", "Outreach_Status__c": "Sent", "Reply_Outcome__c": None}]
+    req = run_js(code_of("outreachDrafts", "Build draft requests"), [p], {"What has worked": [{"records": worked}]})[0]["request"]
+    prompt = req["messages"][0]["content"]
+    assert 'property name="Porto Verde FC"' in prompt and "broadcast in 120 countries" in prompt
+    assert prompt.index("- funding") < prompt.index("- us_expansion") and "1 sent, 1 replied, 1 interested" in prompt
+
+
+def test_a_reply_that_says_what_the_brand_wants_becomes_a_brand_insight():
+    task = {"Id": "00TA", "WhoId": "003A", "WhatId": "006A", "AccountId": "001A", "Who": {"Name": "Ana Ribeiro"}, "Subject": "Sent: x"}
+    wants = {"stated": True, "regions": ["Turkey"], "sports": [], "timing": "next season", "summary": "Wants to invest in Turkey, not Spain.",
+             "quote": "We are focused on Turkey next season, not Spain."}
+    classified = claude_reply({"outcome": "Not now", "summary": "Not Spain; Turkey.", "next_step": "Log it.", "brand_wants": wants})
+    out = run_js(code_of("outreachReplies", "Salesforce updates"), [classified],
+                 {"Build reply request": [{"change": "reply", "task": task, "replyText": "..."}]})[0]["body"]["compositeRequest"]
+    ins = next(c for c in out if c["referenceId"] == "ins")
+    assert ins["body"]["Regions__c"] == "Turkey" and ins["body"]["Kind__c"] == "Not now" and ins["body"]["Client__c"] == "@{deal.Client__c}"
+    assert [c["referenceId"] for c in out].index("deal") < [c["referenceId"] for c in out].index("ins")
+    nothing = claude_reply({"outcome": "Interested", "summary": "Yes", "next_step": "Call", "brand_wants": {**wants, "stated": False}})
+    out = run_js(code_of("outreachReplies", "Salesforce updates"), [nothing],
+                 {"Build reply request": [{"change": "reply", "task": task, "replyText": "..."}]})[0]["body"]["compositeRequest"]
+    assert all(c["referenceId"] != "ins" for c in out)

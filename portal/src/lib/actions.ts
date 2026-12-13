@@ -58,20 +58,16 @@ export async function createBrandAction(form: FormData) {
 export async function updateBrandAction(form: FormData) {
   await act(form, async () => { await D.updateBrand(str(form, "id"), brandInput(form)); return "Brand saved. Score recalculated from its signals."; });
 }
-export async function claimAction(form: FormData) {
+export async function startOutreachAction(form: FormData) {
   await act(form, async (u) => {
-    const r = await D.claimBrand(u, str(form, "id"));
+    const r = await D.startOutreach(u, str(form, "id"), str(form, "client"), str(form, "rep") || undefined);
     if (r.ok) try { await startWorkflow("drafts"); } catch { /* the 5-minute schedule picks it up */ }
     return r;
   });
 }
-export async function releaseAction(form: FormData) { await act(form, (u) => D.releaseBrand(u, str(form, "id"))); }
+export async function releaseAction(form: FormData) { await act(form, (u) => D.releaseDeal(u, str(form, "deal"))); }
 export async function reassignAction(form: FormData) {
-  await act(form, async (u) => {
-    const r = await D.reassignBrand(u, str(form, "id"), str(form, "rep"));
-    if (r.ok) try { await startWorkflow("drafts"); } catch { /* scheduled run */ }
-    return r;
-  }, { role: "manager" });
+  await act(form, (u) => D.reassignDeal(u, str(form, "deal"), str(form, "rep")), { role: "manager" });
 }
 export async function brandStatusAction(form: FormData) {
   await act(form, async (u) => { await D.setBrandStatus(str(form, "id"), str(form, "status"), u); return `Marked as ${str(form, "status")}.`; });
@@ -80,12 +76,46 @@ export async function deleteBrandAction(form: FormData) {
   await act(form, async () => { await D.deleteBrand(str(form, "id")); return "Brand deleted (it is in Salesforce's recycle bin for 15 days)."; }, { role: "manager", to: "/brands" });
 }
 export async function draftNowAction(form: FormData) {
-  await act(form, async () => {
-    const r = await D.requestDrafts(str(form, "id"));
+  await act(form, async (u) => {
+    const r = await D.requestDrafts(u, str(form, "deal"));
     if (!r.ok) return r;
     await startWorkflow("drafts");
     return "Drafting started: drafts appear in the owner's mailbox within a minute or two.";
   });
+}
+
+/* clients */
+const clientInput = (f: FormData): D.ClientInput => ({ name: str(f, "name"), sport: str(f, "sport"), region: str(f, "region"), pitch: str(f, "pitch"),
+  ask: str(f, "ask"), categories: str(f, "categories"), confidential: str(f, "confidential") === "1", rep: str(f, "rep"), active: f.getAll("active").includes("1") });
+export async function createClientAction(form: FormData) {
+  await requireUser("manager");
+  let id: string;
+  try { id = await D.createClient(clientInput(form)); }
+  catch (e) { redirect(withNotice("/clients/new", friendly(e), false)); }
+  revalidatePath("/", "layout");
+  redirect(withNotice(`/clients/${id}`, "Client added. Check the \"Go back to\" list: brands that already told us they want this.", true));
+}
+export async function updateClientAction(form: FormData) {
+  await act(form, async (u) => {
+    const [c] = (await D.listClients(u)).filter((x) => x.Id === str(form, "id"));
+    if (u.role !== "manager" && c?.Sales_Rep__c !== u.rep) throw new Error("Only the client's rep or a manager can edit it.");
+    await D.updateClient(str(form, "id"), clientInput(form)); return "Client saved. New drafts use this pitch.";
+  });
+}
+export async function deleteClientAction(form: FormData) {
+  await act(form, async () => { await D.deleteClient(str(form, "id")); return "Client deleted."; }, { role: "manager", to: "/clients" });
+}
+
+/* brand insights */
+export async function addInsightAction(form: FormData) {
+  await act(form, async () => {
+    await D.addInsight({ brandId: str(form, "brandId"), contactId: str(form, "contactId"), clientId: str(form, "clientId"), kind: str(form, "kind"),
+      regions: str(form, "regions"), sports: str(form, "sports"), timing: str(form, "timing"), summary: str(form, "summary"), quote: str(form, "quote") });
+    return "Saved to the brand's memory. Clients in those regions or sports will see it in their \"Go back to\" list.";
+  });
+}
+export async function deleteInsightAction(form: FormData) {
+  await act(form, async () => { await D.deleteInsight(str(form, "id")); return "Removed."; });
 }
 
 /* contacts */
@@ -194,8 +224,7 @@ export async function saveSettingsAction(form: FormData) {
     const cur = await loadSettings();
     const num = (k: string, lo: number, hi: number, d: number) => { const v = Number(str(form, k)); return isFinite(v) && str(form, k) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
     await saveSettings({
-      property: { name: cur.property.name, summary: str(form, "summary").trim() || cur.property.summary, ask: str(form, "ask").trim() || cur.property.ask,
-        existing_partner_categories: str(form, "partners").split(",").map((p) => p.trim().toLowerCase()).filter(Boolean) },
+      property: cur.property, // each client's pitch now lives on its Client record
       signals, shortlist_min_score: num("min_score", 0, 50, cur.shortlist_min_score), decision_maker_titles: [...new Set(titles)],
       discovery: { brands: num("brands", 1, 10, cur.discovery.brands), max_searches: num("searches", 1, 20, cur.discovery.max_searches) },
       drafts_per_run: num("drafts", 1, 10, cur.drafts_per_run),
@@ -229,3 +258,11 @@ export async function searchAction(form: FormData) {
   redirect(term ? `/search?q=${encodeURIComponent(term)}` : "/");
 }
 
+export async function decideProposalAction(form: FormData) {
+  await act(form, async (u) => {
+    const approve = str(form, "decision") === "approve";
+    const r = await D.decideProposal(u, str(form, "id"), approve);
+    if (r.ok && approve) try { await startWorkflow("drafts"); } catch { /* scheduled */ }
+    return r;
+  });
+}

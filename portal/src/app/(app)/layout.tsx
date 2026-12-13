@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, Bot, Building2, CheckSquare, Home, Inbox, Kanban, Search, Settings, Upload, Users } from "lucide-react";
+import { BarChart3, Bot, Briefcase, Building2, CheckSquare, Home, Inbox, Kanban, Search, Settings, Upload, Users } from "lucide-react";
 import { logout, searchAction } from "@/lib/actions";
 import { requireUser } from "@/lib/session";
 import { NavLink } from "@/components/client";
@@ -9,6 +9,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const manager = user.role === "manager";
   const work = [
     { href: "/", label: "Home", icon: Home, exact: true },
+    { href: "/clients", label: "Clients", icon: Briefcase },
     { href: "/brands", label: "Brands", icon: Building2 },
     { href: "/contacts", label: "Contacts", icon: Users },
     { href: "/deals", label: "Deals", icon: Kanban },

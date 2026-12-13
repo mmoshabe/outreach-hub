@@ -376,49 +376,83 @@ def contacts():
 # ---------------------------------------------------------------- 3. Drafts
 
 DRAFT_PLAN = JS_CFG + FACTS_LIB + r"""
-// One draft per decision-maker not contacted in the last 60 days, a few per run (cost control).
+// One draft per decision-maker, a few per run (cost control). Ownership is per brand x client, so before drafting we check
+// whether anyone at the agency emailed this person in the last 60 days, for any client:
+//  - for this same deal: skip (already emailed);
+//  - for another client: don't cold-email; tell the rep who is in conversation and to ask them for an intro.
+// A confidential client is never named to other reps.
 const opps = $('Requested drafts').first().json.records || [];
 const out = [];
+const days = d => Math.floor((Date.now() - Date.parse(d)) / 86400000);
 for (const o of opps) {
   const a = o.Account || {};
-  const contacted = new Set(((o.Account.Tasks || {}).records || []).map(t => t.WhoId));
-  const people = ((a.Contacts || {}).records || []).filter(c => !contacted.has(c.Id) && c.Email);
+  const client = o.Client__r || {};
+  const dealOf = Object.fromEntries(((a.Opportunities || {}).records || []).map(d => [d.Id, d]));
+  const recent = ($('Recent outreach').first().json.records || []).filter(t => t.WhoId && t.AccountId === o.AccountId);   // newest first
+  const people = ((a.Contacts || {}).records || []).filter(c => c.Email);
   const facts = parseFacts(a.Prospect_Signals__c);
-  if (!people.length || !facts.length) {
+  const draftable = [], coordinate = [];
+  for (const c of people) {
+    const mine = recent.find(t => t.WhoId === c.Id && t.WhatId === o.Id);
+    if (mine) continue;
+    const other = recent.find(t => t.WhoId === c.Id && t.WhatId !== o.Id);
+    if (other) {
+      const d = dealOf[other.WhatId] || {}, oc = d.Client__r || {};
+      const who = d.Sales_Rep__c || 'a colleague';
+      const forWhom = oc.Confidential__c ? 'for another client (confidential)' : (oc.Name ? `for ${oc.Name}` : '');
+      const status = other.Reply_Outcome__c ? `replied: ${other.Reply_Outcome__c}` : (other.Outreach_Status__c === 'Drafted' ? 'email drafted, not yet sent' : 'no reply yet');
+      coordinate.push({ contact: c, note: `${c.Name} (${c.Title || ''}) is already in conversation with the agency: ${who} emailed them ${days(other.CreatedDate)} days ago ${forWhom} (${status}). Don't send a cold email: ask ${who} for an introduction or to mention ${client.Name || 'this client'}.` });
+    } else draftable.push(c);
+  }
+  if (!client.Name) { out.push({ json: { mode: 'blocked', oppId: o.Id, accountId: o.AccountId, brand: a.Name, reason: 'The deal has no client: set the client on the deal first.' } }); continue; }
+  if (!facts.length || (!draftable.length && !coordinate.length)) {
     out.push({ json: { mode: 'blocked', oppId: o.Id, accountId: o.AccountId, brand: a.Name,
       reason: !facts.length ? 'The brand has no sourced signals to write from.' : 'No decision-makers yet: import contacts for this brand first.' } });
     continue;
   }
-  for (const c of people) out.push({ json: { mode: 'draft', oppId: o.Id, accountId: o.AccountId, brand: a.Name,
-    industry: a.Industry || '', rep: a.Sales_Rep__c || 'the team', contact: c, facts } });
+  for (const k of coordinate) out.push({ json: { mode: 'coordinate', oppId: o.Id, accountId: o.AccountId, brand: a.Name, contact: k.contact,
+    reason: k.note, setStatus: !draftable.length } });
+  for (const c of draftable) out.push({ json: { mode: 'draft', oppId: o.Id, accountId: o.AccountId, brand: a.Name,
+    industry: a.Industry || '', rep: o.Sales_Rep__c || 'the team', contact: c, facts,
+    client: { name: client.Name, pitch: client.Pitch__c || '', ask: client.Ask__c || CFG.property.ask } } });
 }
-return out.filter(x => x.json.mode === 'blocked').concat(out.filter(x => x.json.mode === 'draft').slice(0, CFG.drafts_per_run));
+return out.filter(x => x.json.mode !== 'draft').concat(out.filter(x => x.json.mode === 'draft').slice(0, CFG.drafts_per_run));
 """
 
 DRAFT_REQUEST = JS_CFG + r"""
+// The shared playbook: which opening angles got replies across ALL clients in the last 6 months.
+const stats = {};
+for (const t of ($('What has worked').first().json.records || [])) {
+  const s = stats[t.Lead_Angle__c] = stats[t.Lead_Angle__c] || { sent: 0, replies: 0, interested: 0 };
+  s.sent++; if (t.Outreach_Status__c === 'Replied') s.replies++; if (t.Reply_Outcome__c === 'Interested') s.interested++;
+}
+const playbook = Object.entries(stats).filter(([, s]) => s.sent >= 1).sort((a, b) => (b[1].interested - a[1].interested) || (b[1].replies / b[1].sent - a[1].replies / a[1].sent))
+  .map(([k, s]) => `- ${k} (${(CFG.signals[k] || {}).label || k}): ${s.sent} sent, ${s.replies} replied, ${s.interested} interested`).join('\n');
 const schema = { type: 'object', additionalProperties: false, required: ['subject', 'body', 'angle', 'facts_used'], properties: {
   subject: { type: 'string' }, body: { type: 'string' }, angle: { type: 'string', enum: Object.keys(CFG.signals) },
   facts_used: { type: 'array', items: { type: 'string' } } } };
 return $input.all().map(({ json: j }) => {
   const prompt = `You write a first outreach email from a sponsorship sales team to a senior executive.
 
-<property>${CFG.property.summary}</property>
+<property name="${j.client.name}">${j.client.pitch}</property>
+${playbook ? `\n<playbook note="what has worked across all the agency's clients; use it to choose the angle, never quote it">\n${playbook}\n</playbook>\n` : ''}
 
 <brand name="${j.brand}" industry="${j.industry}">
 ${j.facts.map(f => `- [${f.id}] (${f.signal}) ${f.text}`).join('\n')}
 </brand>
 
 <recipient name="${j.contact.Name}" title="${j.contact.Title || ''}" />
-<sender name="${j.rep}" team="Partnerships, ${CFG.property.name}" />
+<sender name="${j.rep}" team="Partnerships, ${j.client.name}" />
 
 Write the email so it reads like a thoughtful note, not a sales email:
 - Open with why this brand, why now: lead with one fact from the list above, in your own words.
-- Connect it to one thing the property offers that suits this brand. One clear, low-pressure ask: ${CFG.property.ask}.
+- Connect it to one thing the property offers that suits this brand. One clear, low-pressure ask: ${j.client.ask}.
 - Address the recipient by first name. 80-150 words. Sign off with the sender's name and team.
 - Use only the facts listed. No numbers that are not in the facts, the property description or the ask, no
   superlatives, no placeholders like [Name], no links.
 - Don't assume anything about the recipient personally (for example that they are the newly appointed executive a
   fact mentions) unless the fact names them. Say nothing about the property beyond its description.
+- If the playbook shows an angle that gets more interest and one of the facts supports it, prefer leading with that fact.
 - angle is the signal key of the fact you lead with; facts_used lists the ids of every fact you mention.`;
   return { json: { ...j, request: { model: CFG.models.draft, max_tokens: 4000, fallbacks: 'default',
     output_config: { effort: 'low', format: { type: 'json_schema', schema } }, messages: [{ role: 'user', content: prompt }] } } };
@@ -432,7 +466,7 @@ return $input.all().map((item, i) => {
   const p = plans[i].json, resp = item.json;
   let d, problems = [], warnings = [];
   try { d = jsonOut(resp); ({ problems, warnings } = checkDraft(d, { firstName: (p.contact.FirstName || p.contact.Name.split(' ')[0]),
-          brand: p.brand, facts: p.facts, propertySummary: CFG.property.summary, ask: CFG.property.ask })); }
+          brand: p.brand, facts: p.facts, propertySummary: p.client.pitch, ask: p.client.ask })); }
   catch (e) { d = { subject: '', body: '', angle: '', facts_used: [] }; problems = ['No usable draft: ' + e.message]; }
   const mime = [`To: ${p.contact.Name} <${p.contact.Email}>`, `Subject: =?UTF-8?B?${Buffer.from(d.subject).toString('base64')}?=`,
     'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
@@ -469,6 +503,11 @@ return $input.all().map((item, i) => {
 DRAFT_RECORD_FAILED = r"""
 const today = new Date().toISOString().slice(0, 10);
 return $input.all().map(({ json: c }) => {
+  if (c.mode === 'coordinate') return { json: { body: { allOrNone: true, compositeRequest: [
+    { method: 'POST', url: '/services/data/v64.0/sobjects/Task', referenceId: 'task', body: {
+      Subject: `Already in conversation: ask for an intro to ${c.contact.Name}`.slice(0, 255), WhoId: c.contact.Id, WhatId: c.oppId,
+      Status: 'Not Started', Priority: 'High', ActivityDate: today, Description: c.reason } },
+    ...(c.setStatus ? [{ method: 'PATCH', url: `/services/data/v64.0/sobjects/Opportunity/${c.oppId}`, referenceId: 'opp', body: { Draft_Status__c: 'In Conversation' } }] : [])] } } };
   const blocked = c.mode === 'blocked';
   const subject = blocked ? `AI draft not possible for ${c.brand}` : `AI draft for ${c.contact.Name} failed its checks (not placed in your mailbox)`;
   const description = blocked ? c.reason : `Problems:\n- ${c.problems.join('\n- ')}\n\nDraft for reference:\n${c.draft.subject}\n\n${c.draft.body}`;
@@ -491,18 +530,25 @@ def drafts():
                                "combinator": "and"}, "options": {}}
     nodes = triggers(w, "drafts", {"field": "minutes", "minutesInterval": 5}) + [
         sf(w, "Requested drafts", "GET", "/query", [240, 180], query=(
-            "SELECT Id, Name, AccountId, Account.Name, Account.Industry, Account.Prospect_Signals__c, Account.Sales_Rep__c, "
+            "SELECT Id, Name, AccountId, Sales_Rep__c, Client__r.Name, Client__r.Pitch__c, Client__r.Ask__c, "
             "(SELECT ContactId FROM OpportunityContactRoles) "
             "FROM Opportunity WHERE Draft_Status__c = 'Requested' ORDER BY CreatedDate LIMIT 3")),
         code(w, "Only if any", "return ($input.first().json.records || []).length ? $input.all() : [];", [460, 180]),
         sf(w, "Decision-makers and recent outreach", "GET", "/query", [680, 180], query=(
-            "={{ \"SELECT Id, Name, Industry, Prospect_Signals__c, Sales_Rep__c, "
+            "={{ \"SELECT Id, Name, Industry, Prospect_Signals__c, "
             "(SELECT Id, Name, FirstName, Title, Email FROM Contacts WHERE Email != null), "
-            "(SELECT WhoId FROM Tasks WHERE Outreach_Status__c != null AND CreatedDate = LAST_N_DAYS:60) "
+            "(SELECT Id, Sales_Rep__c, Client__r.Name, Client__r.Confidential__c FROM Opportunities) "
             "FROM Account WHERE Id IN ('\" + $json.records.map(r => r.AccountId).join(\"','\") + \"')\" }}")),
+        sf(w, "Recent outreach", "GET", "/query", [790, 20], query=(
+            "={{ \"SELECT WhoId, WhatId, AccountId, Outreach_Status__c, Reply_Outcome__c, CreatedDate FROM Task "
+            "WHERE Outreach_Status__c != null AND CreatedDate = LAST_N_DAYS:60 AND AccountId IN ('\" + "
+            "$('Requested drafts').first().json.records.map(r => r.AccountId).join(\"','\") + \"') ORDER BY CreatedDate DESC\" }}")),
+        sf(w, "What has worked", "GET", "/query", [790, 340], query=(
+            "SELECT Lead_Angle__c, Outreach_Status__c, Reply_Outcome__c FROM Task WHERE Lead_Angle__c != null "
+            "AND Outreach_Status__c IN ('Sent','Replied') AND CreatedDate = LAST_N_DAYS:180 LIMIT 2000")),
         code(w, "Plan drafts", DRAFT_PLAN.replace(
             "const opps = $('Requested drafts').first().json.records || [];",
-            "const accs = Object.fromEntries(($input.first().json.records || []).map(a => [a.Id, a]));\n"
+            "const accs = Object.fromEntries(($('Decision-makers and recent outreach').first().json.records || []).map(a => [a.Id, a]));\n"
             "const opps = ($('Requested drafts').first().json.records || []).map(o => ({ ...o, Account: accs[o.AccountId] || {} }));"),
             [900, 180]),
         node(w, "Draft or blocked?", "n8n-nodes-base.if", 2.2, if_draft, [1120, 180]),
@@ -525,7 +571,9 @@ def drafts():
     c.update({
         "Requested drafts": {"main": [[to("Only if any")]]},
         "Only if any": {"main": [[to("Decision-makers and recent outreach")]]},
-        "Decision-makers and recent outreach": {"main": [[to("Plan drafts")]]},
+        "Decision-makers and recent outreach": {"main": [[to("Recent outreach")]]},
+        "Recent outreach": {"main": [[to("What has worked")]]},
+        "What has worked": {"main": [[to("Plan drafts")]]},
         "Plan drafts": {"main": [[to("Draft or blocked?")]]},
         "Draft or blocked?": {"main": [[to("Build draft requests")], [to("Record failed or blocked")]]},
         "Build draft requests": {"main": [[to("Claude: draft")]]},
@@ -567,9 +615,18 @@ return out;
 """
 
 REPLY_REQUEST = JS_CFG + r"""
-const schema = { type: 'object', additionalProperties: false, required: ['outcome', 'summary', 'next_step'], properties: {
+const list = { type: 'array', items: { type: 'string' } };
+const schema = { type: 'object', additionalProperties: false, required: ['outcome', 'summary', 'next_step', 'brand_wants'], properties: {
   outcome: { type: 'string', enum: ['Interested', 'Not now', 'Declined', 'Out of office', 'Other'] },
-  summary: { type: 'string', description: 'one sentence' }, next_step: { type: 'string', description: 'one short suggestion for the rep' } } };
+  summary: { type: 'string', description: 'one sentence' }, next_step: { type: 'string', description: 'one short suggestion for the rep' },
+  brand_wants: { type: 'object', additionalProperties: false, required: ['stated', 'regions', 'sports', 'timing', 'summary', 'quote'],
+    description: 'Anything the brand said about what it DOES want, reusable when pitching other properties later',
+    properties: { stated: { type: 'boolean', description: 'true only if the reply says what the brand wants (regions, sports, timing or kind of partnership)' },
+      regions: { ...list, description: 'countries or regions it wants to invest in, e.g. Turkey; not ones it rejected' },
+      sports: { ...list, description: 'sports it is interested in; not ones it rejected' },
+      timing: { type: 'string', description: 'when it would be ready, if said; else empty' },
+      summary: { type: 'string', description: 'one sentence: what the brand wants; empty if not stated' },
+      quote: { type: 'string', description: 'the exact words from the reply that say it; empty if not stated' } } } } };
 return $input.all().map(({ json: j }) => ({ json: { ...j, request: { model: CFG.models.reply, max_tokens: 2000,
   output_config: { effort: 'low', format: { type: 'json_schema', schema } }, fallbacks: 'default',
   messages: [{ role: 'user', content: `Classify this reply to a sponsorship outreach email for the sales team.
@@ -592,6 +649,17 @@ return $input.all().map((item, i) => {
     calls.push({ method: 'PATCH', url: `/services/data/v64.0/sobjects/Task/${t.Id}`, referenceId: 't', body: { Outreach_Status__c: 'Sent', Status: 'Completed', Subject: titled(t, 'Sent: ') } });
   } else {
     let c; try { c = jsonOut(j.classified); } catch (e) { c = { outcome: 'Other', summary: 'Could not classify: ' + e.message, next_step: 'Read the reply.' }; }
+    // Brand memory: what the brand said it wants, kept for other clients later (no deal terms, only their stated interest).
+    const w = c.brand_wants || {};
+    if (w.stated && t.AccountId && (w.regions?.length || w.sports?.length || w.timing || w.summary)) {
+      if (t.WhatId) calls.push({ method: 'GET', url: `/services/data/v64.0/sobjects/Opportunity/${t.WhatId}?fields=Client__c`, referenceId: 'deal' });
+      calls.push({ method: 'POST', url: '/services/data/v64.0/sobjects/Brand_Insight__c', referenceId: 'ins', body: {
+        Account__c: t.AccountId, Contact__c: t.WhoId || null, ...(t.WhatId ? { Client__c: '@{deal.Client__c}' } : {}),
+        Kind__c: c.outcome === 'Interested' ? 'Interested' : c.outcome === 'Declined' ? 'Not interested' : 'Not now',
+        Regions__c: (w.regions || []).join(', ').slice(0, 255) || null, Sports__c: (w.sports || []).join(', ').slice(0, 255) || null,
+        Timing__c: (w.timing || '').slice(0, 255) || null, Summary__c: (w.summary || '').slice(0, 255) || null,
+        Quote__c: (w.quote || '').slice(0, 5000) || null, Source_Task__c: t.Id, Captured_On__c: today } });
+    }
     calls.push({ method: 'PATCH', url: `/services/data/v64.0/sobjects/Task/${t.Id}`, referenceId: 't',
                  body: { Outreach_Status__c: 'Replied', Reply_Outcome__c: c.outcome, Status: 'Completed', Subject: titled(t, `Replied (${c.outcome}): `) } });
     calls.push({ method: 'POST', url: '/services/data/v64.0/sobjects/Task', referenceId: 'n', body: {

@@ -10,7 +10,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   const group = (type: string) => rows.filter((r) => r.attributes.type === type);
   const acc = (r: Record<string, unknown>) => (r.Account as { Name?: string } | null)?.Name;
   const sections = [
-    { type: "Account", title: "Brands", href: (id: string) => `/brands/${id}`, sub: (r: Record<string, unknown>) => [r.Website_Domain__c, r.Industry, r.Sales_Rep__c && `owner ${r.Sales_Rep__c}`].filter(Boolean).join(" · ") },
+    { type: "Account", title: "Brands", href: (id: string) => `/brands/${id}`, sub: (r: Record<string, unknown>) => [r.Website_Domain__c, r.Industry].filter(Boolean).join(" · ") },
     { type: "Contact", title: "People", href: (id: string) => `/contacts/${id}`, sub: (r: Record<string, unknown>) => [r.Title, acc(r), r.Email].filter(Boolean).join(" · ") },
     { type: "Opportunity", title: "Deals", href: (id: string) => `/deals/${id}`, sub: (r: Record<string, unknown>) => [acc(r), r.StageName].filter(Boolean).join(" · ") },
   ];
