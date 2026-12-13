@@ -22,7 +22,10 @@ with a person and who to ask, never the client's name or details, on any page or
 
 | Page | What you can do |
 |---|---|
-| **Home** | Your numbers, what needs you today (tasks you can tick off), latest replies, the best brands not yet pitched for your clients, your pipeline |
+| **Home** | Emails sent by month (this month highlighted) with a by-client split, progress towards a monthly target, your numbers, what needs you today (tasks you can tick off), latest replies, the best brands not yet pitched for your clients, your pipeline |
+| **Metrics** | Twelve outreach metrics (emails, drafts, replies, reply rate, interested replies, brands discovered and approached, contacts, pipeline, deals won, intros, insights), each with its last-30-day value, change and trend. A metric's page charts it over a week to two years (‹ › steps back through earlier periods), by day, week, month or quarter, as a line, bar or table, broken down by rep, client, opening angle, outcome, industry and more, filtered, compared with the previous period, or as a running total. Computed live from Salesforce; confidential clients stay masked |
+| **Reports** | *Outreach key metrics*: one dashboard of charts and numbers with time-period, client and rep filter chips, and a monthly table of every metric |
+| **Targets** | Monthly targets per metric (managers set them; saved with the team settings in Salesforce), with progress rings and whether the team is on pace |
 | **Clients** | Each client's pitch, ask, partner categories and rep. Its **Go back to** list (brands that already told us they want its region or sport), its deals. Managers add, edit and delete clients |
 | **Brands** | The shared list. Search, filter by who is approaching it, signal or score, sort, and page. **Add a brand** found by hand, with its sourced signals |
 | **Brand** | Why this brand, why now (with sources), people, deals and all activity. **Start outreach for a client** (refused if that client has a partner in the brand's category), and per deal **Draft emails now**, **Release**, **Assign**. **Already in conversation**: who at the agency talks to whom there. **What this brand wants**: its memory. Notes, tasks, ownership history |
@@ -31,7 +34,7 @@ with a person and who to ask, never the client's name or details, on any page or
 | **Deals** | A board by stage, for you, everyone, or one client. Move a deal and edit value, tier, close date and next step. Salesforce's stage rules are shown in plain words when they block a move |
 | **Outreach inbox** | Claude's proposals **waiting for your approval**, follow-ups, drafts waiting in the mailbox, sent emails, replies (correct the AI's outcome), and drafts that need fixing or an intro instead |
 | **Tasks** | Overdue, today, coming up. Add, edit, complete, delete |
-| **Search** | Brands, people and deals from the header on every page |
+| **Search** | ⌘K (or the search icon) opens *Jump to*: go to any page or search brands, people and deals |
 | **Team view** (managers) | Work by rep and by client, which opening angle gets replies, intros suggested instead of cold emails, duplicate approaches stopped |
 | **Targeting criteria** (managers; reps can read it) | Signals and their weights, the shortlist score and decision-maker titles. Saved in Salesforce; the n8n workflows load them on every run |
 | **Automations** | What runs and when, the last runs, and buttons to run imports, drafts or reply checks now |

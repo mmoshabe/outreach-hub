@@ -27,7 +27,7 @@ export function BrandFields({ b, settings, statuses, action, from, submit }: { b
       </div>
       <Field label="About the brand"><Textarea name="description" defaultValue={b?.Description ?? ""} rows={3} /></Field>
       <div>
-        <div className="mb-2 text-sm font-medium text-ash-700">Signals: why this brand, why now</div>
+        <div className="mb-2 text-sm font-[450] text-ash-700">Signals: why this brand, why now</div>
         <p className="mb-3 text-xs text-ash-500">The score is the total weight of the different signal types. Add a source link to every signal: drafts only use facts on the record.</p>
         <SignalEditor initial={parseSignals(b?.Prospect_Signals__c).map((s) => ({ ...s, url: s.url ?? "" }))} types={types} />
       </div>

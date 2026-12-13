@@ -39,12 +39,12 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
             </Editable>
           </Card>
           <Card title="Emails and activity" pad={false}>
-            {tasks.length ? <ol className="divide-y divide-ash-200/80">{tasks.map((t) => {
+            {tasks.length ? <ol className="divide-y divide-line">{tasks.map((t) => {
               const s = statusOf(t), link = gmailLink(t.Gmail_Thread_Id__c);
               return <li key={t.Id} className="px-5 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-[450]">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
                 <div className="text-xs text-ash-500">{fmtDate(t.CreatedDate)}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}{link && <> · <a className="text-ink-600 hover:underline" href={link} target="_blank" rel="noreferrer">open in Gmail</a></>}</div>
-                {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-2xl bg-white p-4 font-sans text-ash-700">{t.Description}</pre></details>}
+                {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-ash-100 p-3 font-sans text-ash-700">{t.Description}</pre></details>}
               </li>;
             })}</ol> : <div className="p-5"><Empty>No emails or notes yet.</Empty></div>}
           </Card>

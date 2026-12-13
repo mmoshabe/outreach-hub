@@ -7,7 +7,7 @@ import { isDecisionMaker, parseSignals } from "@/lib/rules";
 import { loadSettings } from "@/lib/settings";
 import { picklists } from "@/lib/salesforce";
 import * as A from "@/lib/actions";
-import { Badge, Card, Empty, Field, fmtDate, fmtMoney, gmailLink, Hidden, Input, Notice, Score, Select, signalShort, statusOf, Tabs, Textarea } from "@/components/ui";
+import { Badge, Card, Empty, Field, fmtDate, fmtMoney, gmailLink, Hidden, Input, Notice, Score, Select, signalShort, statusOf, Tabs, Textarea, TopBar } from "@/components/ui";
 import { ConfirmSubmit, Editable, Reveal, Submit } from "@/components/client";
 import { BrandFields } from "../brand-form";
 
@@ -31,12 +31,12 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const activity = tasks;
   return (
     <>
-      <Link href="/brands" className="text-sm text-ash-500 hover:text-ash-800">← Brands</Link>
-      <div className="mb-5 mt-3 flex flex-wrap items-start justify-between gap-4">
+      <TopBar title={b.Name} back={{ href: "/brands", label: "Brands" }} />
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-4">
           <Score value={b.Prospect_Score__c} size="lg" />
           <div>
-            <h1 className="font-serif text-[44px] font-normal leading-[1.15] tracking-[-0.015em]">{b.Name}</h1>
+            <h1 className="text-[22px] font-[520] leading-7 tracking-[-0.01em]">{b.Name}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ash-500">
               {b.Website_Domain__c && <a href={`https://${b.Website_Domain__c}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-ink-700">{b.Website_Domain__c}<ExternalLink size={12} /></a>}
               {b.Industry && <span>· {b.Industry}</span>}
@@ -71,7 +71,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                 <div className="space-y-5">
                   {b.Description && <p className="whitespace-pre-wrap text-sm text-ash-700">{b.Description}</p>}
                   <div>
-                    <div className="mb-2 text-xs font-medium text-ash-500">Why this brand, why now</div>
+                    <div className="mb-2 text-xs font-[450] text-ash-500">Why this brand, why now</div>
                     {signals.length ? <ul className="space-y-2">{signals.map((s, i) => (
                       <li key={i} className="flex gap-3 text-sm"><span className="shrink-0"><Badge tone="violet">{signalShort(s.signal)}</Badge></span>
                         <span className="text-ash-700">{s.text} {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-ink-600 hover:underline">source<ExternalLink size={11} /></a> : <span className="text-xs text-amber-700">(no source)</span>}</span></li>))}</ul>
@@ -88,7 +88,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             </Card>
             <Card title="Already in conversation" action={<Link href={`/brands/${b.Id}?tab=activity`} className="text-sm text-ink-700 hover:underline">All activity</Link>}>
               {conversations.length ? <ul className="space-y-2.5 text-sm">{conversations.map((c) => (
-                <li key={c.contactId}><Link href={`/contacts/${c.contactId}`} className="font-medium hover:text-ink-700">{c.contact}</Link>
+                <li key={c.contactId}><Link href={`/contacts/${c.contactId}`} className="font-[450] hover:text-ink-700">{c.contact}</Link>
                   <div className="text-ash-500">{c.rep ? `${c.rep === user.rep ? "You" : c.rep}, ` : ""}{c.client} · {fmtDate(c.date)} · {c.status}</div>
                   {c.rep && c.rep !== user.rep && <div className="text-xs text-ink-700">Ask {c.rep} for an intro before emailing.</div>}</li>))}</ul>
                 : <Empty>Nobody at the agency has emailed anyone here yet.</Empty>}
@@ -107,7 +107,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                 <Submit>Save</Submit></form></Reveal>}>
               {insights.length ? <ul className="space-y-3 text-sm">{insights.map((i) => (
                 <li key={i.Id}>
-                  <div className="font-medium text-ash-800">{i.Summary__c ?? [i.Regions__c, i.Sports__c].filter(Boolean).join(" · ")}</div>
+                  <div className="font-[450] text-ash-800">{i.Summary__c ?? [i.Regions__c, i.Sports__c].filter(Boolean).join(" · ")}</div>
                   <div className="mt-1 flex flex-wrap gap-1">{i.Regions__c && <Badge tone="violet">Regions: {i.Regions__c}</Badge>}{i.Sports__c && <Badge tone="violet">Sports: {i.Sports__c}</Badge>}{i.Timing__c && <Badge>{i.Timing__c}</Badge>}</div>
                   {i.Quote__c && <blockquote className="mt-1 border-l-2 border-ash-200 pl-2 text-ash-600">“{i.Quote__c}”</blockquote>}
                   <div className="mt-1 text-xs text-ash-500">{i.Contact__r?.Name ?? "Someone"} · {fmtDate(i.Captured_On__c ?? i.CreatedDate)}{i.clientName ? ` · while pitching ${i.clientName}` : ""}</div>
@@ -117,16 +117,16 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             </Card>
           </div>
           <div className="space-y-6">
-            <Card title="Decision-makers" action={<Link href={`/brands/${b.Id}?tab=people`} className="text-sm text-ink-600 hover:underline">Manage</Link>}>
+            <Card title="Decision-makers" action={<Link href={`/brands/${b.Id}?tab=people`} className="rounded-md px-1.5 py-0.5 text-sm text-ash-600 transition-colors hover:bg-fill hover:text-ash-900">Manage</Link>}>
               {contacts.length ? <ul className="space-y-3 text-sm">{contacts.map((c) => (
-                <li key={c.Id}><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-ink-700">{c.Name}</Link>
+                <li key={c.Id}><Link href={`/contacts/${c.Id}`} className="font-[450] hover:text-ink-700">{c.Name}</Link>
                   <div className="text-ash-500">{c.Title ?? "—"}{!isDecisionMaker(c.Title, settings.decision_maker_titles) && <span className="ml-1 text-xs text-amber-700">(not a decision-maker)</span>}</div></li>))}</ul>
                 : <Empty>No contacts yet. <Link href={`/brands/${b.Id}?tab=people`} className="text-ink-600 hover:underline">Add one</Link> or <Link href="/import" className="text-ink-600 hover:underline">import</Link>.</Empty>}
             </Card>
             <Card title="Outreach by client">
               {deals.length ? <ul className="space-y-3 text-sm">{deals.map((d) => (
-                <li key={d.Id} className="rounded-2xl bg-white p-4">
-                  <div className="flex items-center justify-between gap-2"><Link href={`/deals/${d.Id}`} className="font-medium hover:text-ink-700">{clientLabel(user, d)}</Link><Badge tone="indigo">{d.StageName}</Badge></div>
+                <li key={d.Id} className="rounded-lg border border-line bg-ash-50 p-3">
+                  <div className="flex items-center justify-between gap-2"><Link href={`/deals/${d.Id}`} className="font-[450] hover:text-ink-700">{clientLabel(user, d)}</Link><Badge tone="indigo">{d.StageName}</Badge></div>
                   <div className="mt-0.5 text-ash-500">{d.Sales_Rep__c ? `${d.Sales_Rep__c === user.rep ? "You" : d.Sales_Rep__c} since ${fmtDate(d.Started_On__c ?? d.CreatedDate)}` : "No rep (released)"} · drafts: {d.Draft_Status__c ?? "–"}</div>
                   {(manager || (d.Sales_Rep__c && d.Sales_Rep__c === user.rep)) && <div className="mt-2.5 flex flex-wrap items-center gap-1">
                     {d.Sales_Rep__c && <form action={A.draftNowAction}><Hidden values={{ deal: d.Id, from }} /><Submit size="sm" variant="secondary" pendingText="Starting…">Draft emails now</Submit></form>}
@@ -144,7 +144,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                 </form>) : <p className="mt-3 text-xs text-ash-500">Every active client is already approaching {b.Name}, or has a partner in its category.</p>)}
               {Object.entries(conflicts).filter(([, v]) => v).map(([cid, v]) => <p key={cid} className="mt-2 text-xs text-rose-700">{clients.find((c) => c.Id === cid)?.Name}: {v}</p>)}
             </Card>
-            {history.length > 0 && <Card title="Ownership history"><ul className="space-y-1.5 text-sm text-ash-600">{history.map((x, i) => <li key={i}>{x.OldValue ?? "nobody"} → <span className="font-medium text-ash-800">{x.NewValue ?? "nobody"}</span> <span className="text-ash-400">· {fmtDate(x.CreatedDate)}</span></li>)}</ul></Card>}
+            {history.length > 0 && <Card title="Ownership history"><ul className="space-y-1.5 text-sm text-ash-600">{history.map((x, i) => <li key={i}>{x.OldValue ?? "nobody"} → <span className="font-[450] text-ash-800">{x.NewValue ?? "nobody"}</span> <span className="text-ash-400">· {fmtDate(x.CreatedDate)}</span></li>)}</ul></Card>}
             {manager && <Card title="Danger zone"><form action={A.deleteBrandAction}><Hidden values={{ id: b.Id, from }} /><ConfirmSubmit confirm="Delete this brand, its contacts and deal?">Delete brand</ConfirmSubmit></form></Card>}
           </div>
         </div>
@@ -156,9 +156,9 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             <Reveal label={<><Plus size={16} />Add person</>}>
               <ContactForm accountId={b.Id} from={from} />
             </Reveal>} pad={false}>
-            {contacts.length ? <table className="w-full text-sm"><thead className="text-left text-[13px] text-ash-500"><tr><th className="px-5 py-2.5">Name</th><th className="px-5 py-2.5">Title</th><th className="px-5 py-2.5">Email</th><th className="px-5 py-2.5">Phone</th><th /></tr></thead>
-              <tbody className="divide-y divide-ash-200/80">{contacts.map((c) => (
-                <tr key={c.Id}><td className="px-5 py-3"><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-ink-700">{c.Name}</Link></td>
+            {contacts.length ? <table className="w-full text-sm"><thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]"><tr><th className="px-5 py-2.5">Name</th><th className="px-5 py-2.5">Title</th><th className="px-5 py-2.5">Email</th><th className="px-5 py-2.5">Phone</th><th /></tr></thead>
+              <tbody className="divide-y divide-line">{contacts.map((c) => (
+                <tr key={c.Id}><td className="px-5 py-3"><Link href={`/contacts/${c.Id}`} className="font-[450] hover:text-ink-700">{c.Name}</Link></td>
                   <td className="px-5 py-3">{c.Title ?? "—"} {isDecisionMaker(c.Title, settings.decision_maker_titles) ? <Badge tone="green">Decision-maker</Badge> : null}</td>
                   <td className="px-5 py-3">{c.Email ? <a className="inline-flex items-center gap-1 text-ink-600 hover:underline" href={`mailto:${c.Email}`}><Mail size={13} />{c.Email}</a> : "—"}</td>
                   <td className="px-5 py-3">{c.Phone || c.MobilePhone ? <a className="inline-flex items-center gap-1" href={`tel:${c.Phone || c.MobilePhone}`}><Phone size={13} />{c.Phone || c.MobilePhone}</a> : "—"}</td>
@@ -171,12 +171,12 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       {tab === "deal" && (deals.length ? (
         <div className="space-y-6">{deals.map((d) => (
           <div key={d.Id} className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2" title={`${d.Name.replace(/ - .*$/, "")} · ${clientLabel(user, d)}`} action={<Link href={`/deals/${d.Id}`} className="text-sm text-ink-600 hover:underline">Full deal page</Link>}>
+            <Card className="lg:col-span-2" title={`${d.Name.replace(/ - .*$/, "")} · ${clientLabel(user, d)}`} action={<Link href={`/deals/${d.Id}`} className="rounded-md px-1.5 py-0.5 text-sm text-ash-600 transition-colors hover:bg-fill hover:text-ash-900">Full deal page</Link>}>
               <DealQuick dealId={d.Id} stage={d.StageName} from={from} />
               <p className="mt-3 text-sm text-ash-500">Rep {d.Sales_Rep__c ?? "–"} · value {fmtMoney(d.Amount)} · close {fmtDate(d.CloseDate)} · next step: {d.NextStep ?? "–"}</p>
             </Card>
             <Card title="People on the deal">
-              {d.OpportunityContactRoles?.records.length ? <ul className="space-y-2 text-sm">{d.OpportunityContactRoles.records.map((r) => <li key={r.Id}><span className="font-medium">{r.Contact.Name}</span> <span className="text-ash-500">· {r.Role ?? "—"}</span></li>)}</ul> : <Empty>Added when drafts are written.</Empty>}
+              {d.OpportunityContactRoles?.records.length ? <ul className="space-y-2 text-sm">{d.OpportunityContactRoles.records.map((r) => <li key={r.Id}><span className="font-[450]">{r.Contact.Name}</span> <span className="text-ash-500">· {r.Role ?? "—"}</span></li>)}</ul> : <Empty>Added when drafts are written.</Empty>}
             </Card>
           </div>))}</div>
       ) : <Empty>No deals yet. Start outreach for a client on the Overview tab.</Empty>)}
@@ -184,14 +184,14 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       {tab === "activity" && (
         <div className="grid gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-2" title="Timeline" pad={false}>
-            {activity.length ? <ol className="divide-y divide-ash-200/80">{activity.map((t) => {
+            {activity.length ? <ol className="divide-y divide-line">{activity.map((t) => {
               const s = statusOf(t), link = gmailLink(t.Gmail_Thread_Id__c);
               return (
                 <li key={t.Id} className="px-5 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium text-ash-800">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-[450] text-ash-800">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
                   <div className="mt-0.5 text-xs text-ash-500">{fmtDate(t.CreatedDate)}{t.Who ? ` · ${t.Who.Name}` : ""}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}
                     {link && <> · <a href={link} target="_blank" rel="noreferrer" className="text-ink-600 hover:underline">open in Gmail</a></>}</div>
-                  {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-2xl bg-white p-4 font-sans text-ash-700">{t.Description}</pre></details>}
+                  {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-ash-100 p-3 font-sans text-ash-700">{t.Description}</pre></details>}
                 </li>);
             })}</ol> : <div className="p-5"><Empty>Nothing yet.</Empty></div>}
           </Card>

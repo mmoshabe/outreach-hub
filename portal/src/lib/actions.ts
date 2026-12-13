@@ -227,10 +227,25 @@ export async function saveSettingsAction(form: FormData) {
       property: cur.property, // each client's pitch now lives on its Client record
       signals, shortlist_min_score: num("min_score", 0, 50, cur.shortlist_min_score), decision_maker_titles: [...new Set(titles)],
       discovery: { brands: num("brands", 1, 10, cur.discovery.brands), max_searches: num("searches", 1, 20, cur.discovery.max_searches) },
-      drafts_per_run: num("drafts", 1, 10, cur.drafts_per_run),
+      drafts_per_run: num("drafts", 1, 10, cur.drafts_per_run), targets: cur.targets,
     }, u.name);
     const n = str(form, "rescore") === "1" ? await D.rescoreAll() : -1;
     return `Settings saved. The automations use them from their next run.${n >= 0 ? ` ${n} brand score(s) updated.` : ""}`;
+  }, { role: "manager" });
+}
+
+/* targets */
+export async function saveTargetsAction(form: FormData) {
+  await act(form, async (u) => {
+    const { _id, _updatedBy, _updatedAt, ...cur } = await loadSettings(); // eslint-disable-line @typescript-eslint/no-unused-vars
+    const targets: Record<string, number> = {};
+    for (const [k, v] of form.entries()) {
+      if (!k.startsWith("t_")) continue;
+      const n = Number(String(v).replace(/[^0-9.]/g, ""));
+      if (String(v).trim() && isFinite(n) && n > 0) targets[k.slice(2)] = k.slice(2) === "reply_rate" ? Math.min(100, n) / 100 : n;
+    }
+    await saveSettings({ ...cur, targets }, u.name);
+    return `Targets saved: ${Object.keys(targets).length} metric${Object.keys(targets).length === 1 ? "" : "s"} have a monthly target.`;
   }, { role: "manager" });
 }
 

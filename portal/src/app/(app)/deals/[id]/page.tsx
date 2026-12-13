@@ -21,11 +21,11 @@ export default async function DealPage({ params, searchParams }: { params: Promi
       <PageHead back={{ href: "/deals", label: "Deals" }} title={d.Name}
         sub={<span>{d.Account && <Link href={`/brands/${d.Account.Id}`} className="text-ink-600 hover:underline">{d.Account.Name}</Link>}{d.Client__r && <> · for {clientLabel(user, d)}</>}{d.Sales_Rep__c && <> · rep {d.Sales_Rep__c}</>}</span>} />
       <Notice text={sp.notice} ok={sp.ok} />
-      <ol className="mb-8 flex overflow-x-auto rounded-[20px] bg-white text-xs shadow-float">
+      <ol className="mb-6 flex overflow-x-auto rounded-lg bg-ash-100 p-0.5 text-xs">
         {STAGES.map((s, i) => (
           <li key={s} className="flex-1">
             <form action={A.moveDealAction}><Hidden values={{ id: d.Id, from, stage: s }} />
-              <button className={`w-full whitespace-nowrap px-3 py-2.5 font-medium transition ${s === d.StageName ? (s === "Lost" ? "bg-rose-600 text-white" : "bg-ink-600 text-white") : i < idx && d.StageName !== "Lost" ? "bg-ink-50 text-ink-700 hover:bg-ink-100" : "text-ash-500 hover:bg-ash-100"}`}>{s}</button>
+              <button className={`w-full whitespace-nowrap px-3 py-2.5 font-[450] transition ${s === d.StageName ? (s === "Lost" ? "bg-rose-600 text-white" : "bg-ink-600 text-white") : i < idx && d.StageName !== "Lost" ? "bg-ink-50 text-ink-700 hover:bg-ink-100" : "text-ash-500 hover:bg-ash-100"}`}>{s}</button>
             </form>
           </li>
         ))}
@@ -59,17 +59,17 @@ export default async function DealPage({ params, searchParams }: { params: Promi
             </Editable>
           </Card>
           <Card title="Activity" pad={false}>
-            {tasks.length ? <ol className="divide-y divide-ash-200/80">{tasks.map((t) => { const s = statusOf(t); return (
-              <li key={t.Id} className="px-5 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
+            {tasks.length ? <ol className="divide-y divide-line">{tasks.map((t) => { const s = statusOf(t); return (
+              <li key={t.Id} className="px-5 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-[450]">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
                 <div className="text-xs text-ash-500">{fmtDate(t.CreatedDate)}{t.Who ? ` · ${t.Who.Name}` : ""}</div>
-                {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-2xl bg-white p-4 font-sans text-ash-700">{t.Description}</pre></details>}</li>); })}</ol>
+                {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-ash-100 p-3 font-sans text-ash-700">{t.Description}</pre></details>}</li>); })}</ol>
               : <div className="p-5"><Empty>No activity yet.</Empty></div>}
           </Card>
         </div>
         <div className="space-y-6">
           <Card title="People on the deal">
             {roles.length ? <ul className="mb-4 space-y-2 text-sm">{roles.map((r) => (
-              <li key={r.Id} className="flex items-center justify-between gap-2"><span><Link href={`/contacts/${r.ContactId}`} className="font-medium hover:text-ink-700">{r.Contact.Name}</Link><span className="block text-xs text-ash-500">{r.Role ?? "—"} · {r.Contact.Title ?? ""}</span></span>
+              <li key={r.Id} className="flex items-center justify-between gap-2"><span><Link href={`/contacts/${r.ContactId}`} className="font-[450] hover:text-ink-700">{r.Contact.Name}</Link><span className="block text-xs text-ash-500">{r.Role ?? "—"} · {r.Contact.Title ?? ""}</span></span>
                 <form action={A.removeRoleAction}><Hidden values={{ roleId: r.Id, from }} /><Submit variant="ghost" pendingText="…" className="!px-2 !py-1 text-xs">Remove</Submit></form></li>))}</ul>
               : <div className="mb-4"><Empty>Nobody yet.</Empty></div>}
             <form action={A.addRoleAction} className="space-y-2"><Hidden values={{ id: d.Id, from }} />

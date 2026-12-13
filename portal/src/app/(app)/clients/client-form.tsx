@@ -14,7 +14,7 @@ export function ClientFields({ c, action, from, submit }: { c?: Client; action: 
       <Field label="The ask in every first email"><Input name="ask" defaultValue={c?.Ask__c ?? "a 20-minute introductory call"} /></Field>
       <Field label="Existing partner categories" hint="Comma-separated. Brands in these industries can't be pitched for this client."><Input name="categories" defaultValue={c?.Partner_Categories__c ?? ""} placeholder="e.g. airline, beer…" /></Field>
       <label className="flex items-start gap-2 text-sm md:col-span-2"><input type="checkbox" name="confidential" value="1" defaultChecked={c?.Confidential__c} className="mt-0.5 accent-ash-900" />
-        <span><span className="font-medium">Confidential</span><span className="block text-ash-500">Other reps see only that the agency is in contact with a person, and who to ask, never this client&apos;s name or details.</span></span></label>
+        <span><span className="font-[450]">Confidential</span><span className="block text-ash-500">Other reps see only that the agency is in contact with a person, and who to ask, never this client&apos;s name or details.</span></span></label>
       <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="hidden" name="active" value="0" /><input type="checkbox" name="active" value="1" defaultChecked={c ? c.Active__c : true} className="accent-ash-900" />Active (outreach is running)</label>
       <div className="md:col-span-2"><Submit>{submit}</Submit></div>
     </form>

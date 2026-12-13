@@ -19,8 +19,8 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
       <PageHead title={`Search: ${q}`} sub={`${rows.length} result${rows.length === 1 ? "" : "s"}`} />
       {rows.length ? <div className="grid gap-6 lg:grid-cols-3">{sections.map((s) => (
         <Card key={s.type} title={<span>{s.title} <Badge>{group(s.type).length}</Badge></span>} pad={false}>
-          {group(s.type).length ? <ul className="divide-y divide-ash-200/80">{group(s.type).map((r) => (
-            <li key={r.Id} className="px-5 py-3"><Link href={s.href(r.Id)} className="font-medium hover:text-ink-700">{r.Name}</Link><div className="text-xs text-ash-500">{s.sub(r)}</div></li>))}</ul>
+          {group(s.type).length ? <ul className="divide-y divide-line">{group(s.type).map((r) => (
+            <li key={r.Id} className="px-5 py-3"><Link href={s.href(r.Id)} className="font-[450] hover:text-ink-700">{r.Name}</Link><div className="text-xs text-ash-500">{s.sub(r)}</div></li>))}</ul>
             : <div className="p-5 text-sm text-ash-400">None</div>}
         </Card>))}</div> : <Empty>Nothing found for &quot;{q}&quot;. Try part of a name, an email or a website.</Empty>}
     </>

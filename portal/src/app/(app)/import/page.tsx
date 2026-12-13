@@ -24,7 +24,7 @@ export default async function Import({ searchParams }: { searchParams: Promise<{
           <Card title="Shared inbox sheet">
             <p className="mb-3 text-sm text-ash-600">Prefer a spreadsheet? Paste rows into the team&apos;s inbox sheet: it is imported automatically every 15 minutes, and each row gets a status.</p>
             <div className="space-y-2">
-              {sheet && <a href={sheet} target="_blank" rel="noreferrer" className="block rounded-full border border-ash-900 px-5 py-2 text-center text-[15px] text-ash-900 hover:bg-ash-900/5">Open the inbox sheet ↗</a>}
+              {sheet && <a href={sheet} target="_blank" rel="noreferrer" className="flex h-8 items-center justify-center rounded-full border border-line bg-white px-3 text-sm font-[450] text-ash-900 shadow-control hover:bg-ash-50">Open the inbox sheet ↗</a>}
               <form action={runWorkflowAction} className="[&>button]:w-full"><Hidden values={{ workflow: "contacts", from: "/import" }} /><Submit variant="secondary" pendingText="Starting…">Import from the sheet now</Submit></form>
             </div>
           </Card>

@@ -36,16 +36,16 @@ export default async function Team() {
       </StatStrip>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="By rep" pad={false}>
-          <table className="w-full text-sm"><thead className="text-left text-[13px] text-ash-500"><tr><th className="px-5 py-2.5">Rep</th><th>Brands</th><th>Drafts</th><th>Sent</th><th>Replies</th><th>Interested</th><th className="pr-5">Pipeline</th></tr></thead>
-            <tbody className="divide-y divide-ash-200/80 tabular-nums">{reps.map((r) => <tr key={r.rep}><td className="px-5 py-2.5 font-medium"><Link href={`/brands?owner=${r.rep}`} className="hover:text-ink-700">{r.rep}</Link></td><td>{r.brands}</td><td>{r.drafted}</td><td>{r.sent}</td><td>{r.replies}</td><td>{r.interested}</td><td className="pr-5">{fmtMoney(r.pipeline)}</td></tr>)}</tbody></table>
+          <table className="w-full text-sm"><thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]"><tr><th className="px-5 py-2.5">Rep</th><th>Brands</th><th>Drafts</th><th>Sent</th><th>Replies</th><th>Interested</th><th className="pr-5">Pipeline</th></tr></thead>
+            <tbody className="divide-y divide-line tabular-nums">{reps.map((r) => <tr key={r.rep}><td className="px-5 py-2.5 font-[450]"><Link href={`/brands?owner=${r.rep}`} className="hover:text-ink-700">{r.rep}</Link></td><td>{r.brands}</td><td>{r.drafted}</td><td>{r.sent}</td><td>{r.replies}</td><td>{r.interested}</td><td className="pr-5">{fmtMoney(r.pipeline)}</td></tr>)}</tbody></table>
         </Card>
         <Card title="By client" pad={false}>
-          <table className="w-full text-sm"><thead className="text-left text-[13px] text-ash-500"><tr><th className="px-5 py-2.5">Client</th><th>Brands</th><th>Sent</th><th>Replies</th><th>Interested</th><th className="pr-5">Pipeline</th></tr></thead>
-            <tbody className="divide-y divide-ash-200/80 tabular-nums">{byClient.map((r) => <tr key={r.c.Id}><td className="px-5 py-2.5 font-medium"><Link href={`/clients/${r.c.Id}`} className="hover:text-ink-700">{r.c.Name}</Link></td><td>{r.brands}</td><td>{r.sent}</td><td>{r.replies}</td><td>{r.interested}</td><td className="pr-5">{fmtMoney(r.pipeline)}</td></tr>)}</tbody></table>
+          <table className="w-full text-sm"><thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]"><tr><th className="px-5 py-2.5">Client</th><th>Brands</th><th>Sent</th><th>Replies</th><th>Interested</th><th className="pr-5">Pipeline</th></tr></thead>
+            <tbody className="divide-y divide-line tabular-nums">{byClient.map((r) => <tr key={r.c.Id}><td className="px-5 py-2.5 font-[450]"><Link href={`/clients/${r.c.Id}`} className="hover:text-ink-700">{r.c.Name}</Link></td><td>{r.brands}</td><td>{r.sent}</td><td>{r.replies}</td><td>{r.interested}</td><td className="pr-5">{fmtMoney(r.pipeline)}</td></tr>)}</tbody></table>
         </Card>
         <Card title="Which opening gets replies (all clients)">
           {angles.length ? <table className="w-full text-sm"><thead className="text-left text-xs text-ash-500"><tr><th className="py-2">Opening angle</th><th>Sent</th><th>Replies</th><th>Interested</th></tr></thead>
-            <tbody className="divide-y divide-ash-200/80 tabular-nums">{angles.map((x) => <tr key={x.a}><td className="py-2 font-medium">{signalShort(x.a)}</td><td>{x.sent}</td><td>{x.replies} <span className="text-ash-400">({pct(x.replies, x.sent)})</span></td><td>{x.interested}</td></tr>)}</tbody></table>
+            <tbody className="divide-y divide-line tabular-nums">{angles.map((x) => <tr key={x.a}><td className="py-2 font-[450]">{signalShort(x.a)}</td><td>{x.sent}</td><td>{x.replies} <span className="text-ash-400">({pct(x.replies, x.sent)})</span></td><td>{x.interested}</td></tr>)}</tbody></table>
             : <Empty>Appears once emails are sent.</Empty>}
           <p className="mt-3 text-xs text-ash-400">Fed into every client&apos;s drafts automatically. Small numbers: treat as a hint until there are dozens of emails per angle.</p>
         </Card>

@@ -14,17 +14,17 @@ function EmailCard({ t, children }: { t: Task; children?: React.ReactNode }) {
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-medium text-ash-900">{t.Who?.Name ?? "—"} <span className="font-normal text-ash-500">at</span> {t.Account ? <Link href={`/brands/${t.Account.Id}`} className="hover:text-ink-700">{t.Account.Name}</Link> : "—"}</div>
+          <div className="font-[450] text-ash-900">{t.Who?.Name ?? "—"} <span className="font-normal text-ash-500">at</span> {t.Account ? <Link href={`/brands/${t.Account.Id}`} className="hover:text-ink-700">{t.Account.Name}</Link> : "—"}</div>
           <div className="text-sm text-ash-600">{t.Subject.replace(/^(Email draft ready in your mailbox|Sent|Replied \([^)]*\)): /, "")}</div>
           <div className="mt-0.5 text-xs text-ash-400">{fmtDate(t.CreatedDate)}{t.Lead_Angle__c ? ` · opening: ${signalShort(t.Lead_Angle__c)}` : ""}</div>
         </div>
         <div className="flex items-center gap-2">
           {t.Priority === "High" && t.Status !== "Completed" && <Badge tone="red">High priority</Badge>}
           <Badge tone={s.tone}>{s.label}</Badge>
-          {link && <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full border border-ash-900 px-3 py-1.5 text-[13px] text-ash-900 hover:bg-ash-900/5">Open in Gmail<ExternalLink size={12} /></a>}
+          {link && <a href={link} target="_blank" rel="noreferrer" className="inline-flex h-7 items-center gap-1 rounded-full border border-line bg-white px-2.5 text-xs font-[450] text-ash-900 shadow-control hover:bg-ash-50">Open in Gmail<ExternalLink size={12} /></a>}
         </div>
       </div>
-      {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Read</summary><pre className="mt-2 whitespace-pre-wrap rounded-2xl bg-white p-4 font-sans text-ash-700">{t.Description}</pre></details>}
+      {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Read</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-ash-100 p-3 font-sans text-ash-700">{t.Description}</pre></details>}
       {children && <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>}
     </li>
   );
@@ -41,7 +41,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
   const tab = sp.tab ?? (openFollow.length ? "followup" : "drafts");
   const from = `/inbox?tab=${tab}`;
   const list = (rows: Task[], empty: string, extra?: (t: Task) => React.ReactNode) => rows.length
-    ? <ul className="divide-y divide-ash-200/80">{rows.map((t) => <EmailCard key={t.Id} t={t}>{extra?.(t)}</EmailCard>)}</ul>
+    ? <ul className="divide-y divide-line">{rows.map((t) => <EmailCard key={t.Id} t={t}>{extra?.(t)}</EmailCard>)}</ul>
     : <div className="p-5"><Empty>{empty}</Empty></div>;
   return (
     <>
@@ -50,10 +50,10 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
       </PageHead>
       <Notice text={sp.notice} ok={sp.ok} />
       {proposals.length > 0 && <Card className="mb-6" title={`Waiting for your approval (${proposals.length})`} pad={false}>
-        <ul className="divide-y divide-ash-200/80">{proposals.map(({ task: t, p }) => (
+        <ul className="divide-y divide-line">{proposals.map(({ task: t, p }) => (
           <li key={t.Id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
             <div className="min-w-0 max-w-2xl">
-              <div className="font-medium text-ash-900"><Badge tone="violet">From Claude</Badge> <span className="ml-1">{t.Subject.replace(PROPOSAL, "").replace(/^./, (c) => c.toUpperCase())}</span></div>
+              <div className="font-[450] text-ash-900"><Badge tone="violet">From Claude</Badge> <span className="ml-1">{t.Subject.replace(PROPOSAL, "").replace(/^./, (c) => c.toUpperCase())}</span></div>
               <p className="mt-1 text-sm text-ash-600">{p!.why}</p>
               <div className="mt-1 text-xs text-ash-400">Asked by {USERS.find((u) => u.id === p!.by)?.name ?? p!.by} · {fmtDate(t.CreatedDate)}{t.Account ? <> · <Link href={`/brands/${t.Account.Id}`} className="hover:text-ink-700">{t.Account.Name}</Link></> : null}</div>
             </div>

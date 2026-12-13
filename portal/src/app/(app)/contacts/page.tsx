@@ -3,7 +3,7 @@ import { Mail, Plus } from "lucide-react";
 import { listContacts } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { isDecisionMaker } from "@/lib/rules";
-import { Badge, fmtDate, Input, LinkButton, Notice, PageHead, Pager, Select, statusOf } from "@/components/ui";
+import { Badge, fmtDate, Input, LinkButton, Notice, PageHead, Pager, Select, statusOf, bandCls, bandSearchCls, bandSelectCls } from "@/components/ui";
 import { Submit } from "@/components/client";
 
 type SP = { q?: string; dm?: string; page?: string; notice?: string; ok?: string };
@@ -20,21 +20,21 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
         <LinkButton href="/contacts/new" variant="primary"><Plus size={16} />Add contact</LinkButton>
       </PageHead>
       <Notice text={sp.notice} ok={sp.ok} />
-      <form className="mb-4 grid gap-2 md:grid-cols-[2fr_1fr_auto]">
-        <Input name="q" defaultValue={sp.q} placeholder="Search name, email, title or brand" />
-        <Select name="dm" defaultValue={sp.dm ?? ""} placeholder="Everyone" options={[{ value: "yes", label: "Decision-makers only" }, { value: "no", label: "Not decision-makers" }, ...(user.rep ? [{ value: "mine", label: "At my brands" }] : [])]} />
+      <form className={bandCls}>
+        <Select className={bandSelectCls} name="dm" defaultValue={sp.dm ?? ""} placeholder="Everyone" options={[{ value: "yes", label: "Decision-makers only" }, { value: "no", label: "Not decision-makers" }, ...(user.rep ? [{ value: "mine", label: "At my brands" }] : [])]} />
+        <Input type="search" className={bandSearchCls} name="q" defaultValue={sp.q} placeholder="Search name, email, title or brand" />
         <Submit variant="secondary" pendingText="…">Filter</Submit>
       </form>
       <div className="mb-2 text-sm text-ash-500">{res.total} contact{res.total === 1 ? "" : "s"}</div>
-      <div className="overflow-x-auto rounded-3xl bg-ash-100 px-2">
+      <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-[13px] text-ash-500"><tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Title</th><th className="px-4 py-3">Brand</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Outreach</th></tr></thead>
-          <tbody className="divide-y divide-ash-200/80">
+          <thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]"><tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Title</th><th className="px-4 py-3">Brand</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Outreach</th></tr></thead>
+          <tbody className="divide-y divide-line">
             {res.rows.map((c) => {
               const last = res.last[c.Id];
               return (
-                <tr key={c.Id} className="transition-colors hover:bg-white/70">
-                  <td className="px-4 py-3"><Link href={`/contacts/${c.Id}`} className="font-medium hover:text-ink-700">{c.Name}</Link></td>
+                <tr key={c.Id} className="transition-colors hover:bg-ash-50">
+                  <td className="px-4 py-3"><Link href={`/contacts/${c.Id}`} className="font-[450] hover:text-ink-700">{c.Name}</Link></td>
                   <td className="px-4 py-3">{c.Title ?? "—"} {isDecisionMaker(c.Title, res.titles) && <Badge tone="green">DM</Badge>}</td>
                   <td className="px-4 py-3">{c.Account ? <Link href={`/brands/${c.Account.Id}`} className="hover:text-ink-700">{c.Account.Name}</Link> : "—"}</td>
                   <td className="px-4 py-3">{c.Email ? <a href={`mailto:${c.Email}`} className="inline-flex items-center gap-1 text-ink-600 hover:underline"><Mail size={13} />{c.Email}</a> : "—"}</td>

@@ -1,57 +1,72 @@
 @import "tailwindcss";
 
-/* Editorial system (after the saved Steep reference): white paper, near-black ink, mist cards,
-   one warm peach accent used sparingly. Serif headlines at regular weight; pill buttons. */
+/* Product UI after the Steep app (see design-references/steep/APP-UI.md): compact 13px sans,
+   neutral greys on a #f7f7f8 app background, a white rounded work panel, hairline borders,
+   one interactive blue, pill buttons, 8px inputs, 12px cards, 14px popovers. */
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-serif4), ui-serif, Georgia, serif;
+  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-score: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  /* ink: actions, links and focus (achromatic) */
-  --color-ink-50: #f2f2f3;
-  --color-ink-100: #e8e9eb;
-  --color-ink-200: #d4d6da;
-  --color-ink-300: #a3a6af;
-  --color-ink-400: #777b86;
-  --color-ink-500: #3d4047;
-  --color-ink-600: #17191c;
-  --color-ink-700: #000000;
-  --color-ink-800: #17191c;
-  --color-ink-900: #000000;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 22px;
 
-  /* ash: neutrals from paper to ink */
+  /* ash: Steep's gray scale */
   --color-ash-50: #fafafb;
-  --color-ash-100: #f2f2f3;
-  --color-ash-200: #ececec;
-  --color-ash-300: #dcdde0;
-  --color-ash-400: #a3a6af;
-  --color-ash-500: #777b86;
-  --color-ash-600: #5b5f68;
-  --color-ash-700: #3d4047;
-  --color-ash-800: #26282c;
-  --color-ash-900: #17191c;
+  --color-ash-100: #f7f7f8;
+  --color-ash-200: #ebebeb;
+  --color-ash-300: #dedede;
+  --color-ash-400: #aaaaaa;
+  --color-ash-500: #767676;
+  --color-ash-600: #5a5a5a;
+  --color-ash-700: #3f3f3f;
+  --color-ash-800: #232323;
+  --color-ash-900: #191919;
 
-  /* the single warm accent: peach surface, sienna ink */
-  --color-peach: #fbe1d1;
-  --color-peach-soft: #fdf0e8;
-  --color-sienna: #5d2a1a;
-  --color-floodlight: #5d2a1a;
+  /* ink: the interactive blue */
+  --color-ink-50: #f4f8fe;
+  --color-ink-100: #e9f1fe;
+  --color-ink-200: #d3e3fc;
+  --color-ink-300: #a9c9f9;
+  --color-ink-400: #7eaff7;
+  --color-ink-500: #5695f1;
+  --color-ink-600: #438ae8;
+  --color-ink-700: #1c72d6;
+  --color-ink-800: #195a9d;
+  --color-ink-900: #174d80;
 
-  --shadow-float: 0 0 0 1px rgba(4, 23, 43, 0.05), 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  --shadow-pop: 0 0 0 1px oklab(0 0 0 / 0.05), 0 4px 24px 0 rgba(0, 0, 0, 0.08);
+  --color-line: #00000017;
+  --color-fill: #0000000a;
+  --color-tint: #438ae826;
+  --color-peach: #e9f1fe;
+  --color-peach-soft: #f4f8fe;
+  --color-sienna: #1c72d6;
+  --color-floodlight: #1c72d6;
+
+  --shadow-control: 0 1px 1px #0000000d;
+  --shadow-elevated: 0 2px 4px 0 #0000000a, 0 0 0 0.5px #00000014;
+  --shadow-panel: 0 1.5px 3px 0 #0000000f, 0 0 0 0.5px #00000014;
+  --shadow-pop: 0 3px 16px 0 #00000026, 0 0 1px 0 #0000004d;
+  --shadow-float: 0 3px 8px #0000004d, 0 5px 23px #00000012;
+  --shadow-focus: 0 0 0 0.5px #5695f1, 0 0 0 3px #438ae826;
 }
 
 @layer base {
   html { -webkit-tap-highlight-color: transparent; }
-  body { font-weight: 430; }
+  body { font-size: 13px; line-height: 18px; font-weight: 420; font-feature-settings: "cv11", "ss01"; }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   table { font-variant-numeric: tabular-nums; }
-  :focus-visible { outline: 2px solid var(--color-ink-600); outline-offset: 2px; border-radius: 9999px; }
-  input:focus-visible, textarea:focus-visible, select:focus-visible { border-radius: 14px; }
+  :focus-visible { outline: none; box-shadow: var(--shadow-focus); }
   button, a, select, label { touch-action: manipulation; }
   select { background-color: white; color: var(--color-ash-900); }
-  a:not([class]) { text-underline-offset: 3px; }
+  ::selection { background: #438ae833; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,7 @@ import { listBrands } from "@/lib/data";
 import { requireUser, USERS } from "@/lib/session";
 import { parseSignals } from "@/lib/rules";
 import { loadSettings } from "@/lib/settings";
-import { Badge, fmtDate, Input, LinkButton, Notice, PageHead, Pager, Score, Select, signalShort } from "@/components/ui";
+import { Badge, fmtDate, Input, LinkButton, Notice, PageHead, Pager, Score, Select, signalShort, bandCls, bandSearchCls, bandSelectCls } from "@/components/ui";
 import { Submit } from "@/components/client";
 
 type SP = { q?: string; owner?: string; status?: string; min?: string; signal?: string; sort?: string; page?: string; notice?: string; ok?: string };
@@ -23,30 +23,30 @@ export default async function Brands({ searchParams }: { searchParams: Promise<S
         <LinkButton href="/brands/new" variant="primary"><Plus size={16} />Add brand</LinkButton>
       </PageHead>
       <Notice text={sp.notice} ok={sp.ok} />
-      <form className="mb-4 grid gap-2 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
-        <Input name="q" defaultValue={sp.q} placeholder="Search name, website or industry" />
-        <Select name="owner" defaultValue={sp.owner ?? "all"} options={[{ value: "all", label: "Anyone" }, { value: "free", label: "Not approached yet" },
+      <form className={bandCls}>
+        <Select className={bandSelectCls} name="owner" defaultValue={sp.owner ?? "all"} options={[{ value: "all", label: "Anyone" }, { value: "free", label: "Not approached yet" },
           ...(user.rep ? [{ value: "mine", label: "I'm approaching" }] : []), { value: "claimed", label: "Being approached" },
           ...USERS.filter((u) => u.rep && u.rep !== user.rep).map((u) => ({ value: u.rep!, label: `${u.rep} is approaching` }))]} />
-        <Select name="signal" defaultValue={sp.signal ?? ""} placeholder="Any signal" options={Object.keys(settings.signals).map((k) => ({ value: k, label: signalShort(k) }))} />
-        <Select name="min" defaultValue={sp.min ?? ""} placeholder="Any score" options={[3, 5, 7, 9].map((n) => ({ value: String(n), label: `Score ${n}+` }))} />
-        <Select name="sort" defaultValue={sp.sort ?? "score"} options={[{ value: "score", label: "Highest score" }, { value: "recent", label: "Newest" }, { value: "outreach", label: "Recent outreach" }, { value: "name", label: "Name" }]} />
+        <Select className={bandSelectCls} name="signal" defaultValue={sp.signal ?? ""} placeholder="Any signal" options={Object.keys(settings.signals).map((k) => ({ value: k, label: signalShort(k) }))} />
+        <Select className={bandSelectCls} name="min" defaultValue={sp.min ?? ""} placeholder="Any score" options={[3, 5, 7, 9].map((n) => ({ value: String(n), label: `Score ${n}+` }))} />
+        <Select className={bandSelectCls} name="sort" defaultValue={sp.sort ?? "score"} options={[{ value: "score", label: "Highest score" }, { value: "recent", label: "Newest" }, { value: "outreach", label: "Recent outreach" }, { value: "name", label: "Name" }]} />
+        <Input type="search" className={bandSearchCls} name="q" defaultValue={sp.q} placeholder="Search name, website or industry" />
         <div className="flex gap-2"><Submit variant="secondary" pendingText="…">Filter</Submit>{Object.keys(sp).some((k) => !["notice", "ok", "page"].includes(k)) && <Link href="/brands" className="self-center text-sm text-ash-500 hover:text-ash-800">Clear</Link>}</div>
-        <label className="flex items-center gap-2 text-xs text-ash-500 md:col-span-6"><input type="checkbox" name="status" value="not_a_fit" defaultChecked={sp.status === "not_a_fit"} className="accent-ash-900" />Show only brands marked &quot;not a fit&quot;</label>
+        <label className="flex basis-full items-center gap-2 px-2.5 pt-1 text-xs text-ash-500"><input type="checkbox" name="status" value="not_a_fit" defaultChecked={sp.status === "not_a_fit"} className="accent-ash-900" />Show only brands marked &quot;not a fit&quot;</label>
       </form>
       <div className="mb-2 text-sm text-ash-500">{res.total} brand{res.total === 1 ? "" : "s"}</div>
-      <div className="overflow-x-auto rounded-3xl bg-ash-100 px-2">
+      <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-[13px] text-ash-500">
+          <thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]">
             <tr><th className="px-4 py-3">Score</th><th className="px-4 py-3">Brand</th><th className="px-4 py-3">Why now</th><th className="px-4 py-3">People</th><th className="px-4 py-3">Approached by</th><th className="whitespace-nowrap px-4 py-3">Last outreach</th><th className="px-4 py-3" /></tr>
           </thead>
-          <tbody className="divide-y divide-ash-200/80">
+          <tbody className="divide-y divide-line">
             {res.rows.map((b) => {
               const who = res.deals[b.Id] ?? [], sig = [...new Set(parseSignals(b.Prospect_Signals__c).map((s) => s.signal))];
               return (
-                <tr key={b.Id} className="transition-colors hover:bg-white/70">
+                <tr key={b.Id} className="transition-colors hover:bg-ash-50">
                   <td className="px-4 py-3"><Score value={b.Prospect_Score__c} /></td>
-                  <td className="px-4 py-3"><Link href={`/brands/${b.Id}`} className="font-medium text-ash-900 hover:text-ink-700">{b.Name}</Link><div className="max-w-60 truncate text-xs text-ash-500">{[b.Website_Domain__c, b.Industry].filter(Boolean).join(" · ")}</div></td>
+                  <td className="px-4 py-3"><Link href={`/brands/${b.Id}`} className="font-[450] text-ash-900 hover:text-ink-700">{b.Name}</Link><div className="max-w-60 truncate text-xs text-ash-500">{[b.Website_Domain__c, b.Industry].filter(Boolean).join(" · ")}</div></td>
                   <td className="px-4 py-3"><div className="flex max-w-72 flex-wrap gap-1">{sig.map((s) => <Badge key={s} tone="violet">{signalShort(s)}</Badge>)}</div></td>
                   <td className="px-4 py-3 tabular-nums text-ash-600">{b.Contacts?.totalSize ?? 0}</td>
                   <td className="px-4 py-3"><div className="flex max-w-64 flex-wrap gap-1">{who.length ? who.map((w, i) => <Badge key={i} tone={w.rep === user.rep ? "green" : "blue"}>{w.rep === user.rep ? "You" : w.rep} · {w.client}</Badge>) : <Badge>Nobody yet</Badge>}</div>{b.Research_Status__c === "Not a Fit" && <span className="ml-1"><Badge tone="grey">Not a fit</Badge></span>}</td>

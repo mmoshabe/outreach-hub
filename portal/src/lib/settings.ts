@@ -10,6 +10,8 @@ export type Settings = {
   decision_maker_titles: string[];
   discovery: { brands: number; max_searches: number };
   drafts_per_run: number;
+  /** Monthly targets per metric key (see lib/metrics.ts), set on the Targets page. */
+  targets?: Record<string, number>;
 };
 
 export const DEFAULTS: Settings = {
