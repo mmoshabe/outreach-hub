@@ -80,8 +80,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
         </Card>
         <Card title="Latest replies" action={<Link href="/inbox?tab=replies" className="rounded-md px-1.5 py-0.5 text-sm text-ash-600 transition-colors hover:bg-fill hover:text-ash-900">Inbox</Link>}>
           {d.replies.length ? <ul className="space-y-3 text-sm">{d.replies.map((t) => (
-            <li key={t.Id}><div className="flex items-center justify-between gap-2"><span className="font-[450]">{t.Who?.Name ?? "—"}</span><Badge tone={t.Reply_Outcome__c === "Interested" ? "green" : "blue"}>{t.Reply_Outcome__c}</Badge></div>
-              <div className="text-xs text-ash-500">{t.Account?.Name} · {fmtDate(t.LastModifiedDate)}</div></li>))}</ul>
+            <li key={t.Id}><div className="flex items-center justify-between gap-2"><span className="truncate font-[450]">{t.Who?.Name ?? t.Account?.Name ?? "—"}</span><Badge tone={t.Reply_Outcome__c === "Interested" ? "green" : "blue"}>{t.Reply_Outcome__c}</Badge></div>
+              <div className="text-xs text-ash-500">{t.Who ? `${t.Account?.Name} · ` : ""}{fmtDate(t.ActivityDate ?? t.LastModifiedDate)}</div></li>))}</ul>
             : <Empty>No replies yet.</Empty>}
         </Card>
         <Card className="lg:col-span-2" title={`Best brands not yet pitched for ${d.myClients.length === 1 ? d.myClients[0].Name : user.rep ? "your clients" : "any client"}`} action={<Link href="/brands?owner=free" className="rounded-md px-1.5 py-0.5 text-sm text-ash-600 transition-colors hover:bg-fill hover:text-ash-900">See all</Link>} pad={false}>

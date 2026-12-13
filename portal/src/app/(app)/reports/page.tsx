@@ -13,7 +13,8 @@ const M = (k: string) => metricByKey(k)!;
 export default async function Report({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const win = windowOf(sp.period ?? "6m");
+  const period = sp.period ?? "6m";
+  const win = windowOf(period, 0, ["6m", "1y", "2y"].includes(period) ? "month" : undefined);
   const monthly = windowOf(sp.period && ["1y", "2y"].includes(sp.period) ? sp.period : "6m", 0, "month");
   const href = (patch: Partial<SP>) => {
     const s = { ...sp, ...patch }; const u = new URLSearchParams();

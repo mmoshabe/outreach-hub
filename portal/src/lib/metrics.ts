@@ -45,18 +45,21 @@ export const CATEGORIES = [...new Set(METRICS.map((m) => m.category))];
 
 const loadRaw = cache(async () => {
   const [brands, tasks, intros, deals, contacts, insights] = await Promise.all([
-    query<{ Id: string; Industry: string | null; BillingCountry: string | null; Prospect_Signals__c: string | null; CreatedDate: string }>(
-      "SELECT Id, Industry, BillingCountry, Prospect_Signals__c, CreatedDate FROM Account WHERE Prospect_Score__c != null LIMIT 5000"),
-    query<Task>("SELECT Id, Subject, Status, CreatedDate, Outreach_Status__c, Reply_Outcome__c, Lead_Angle__c, WhatId, Account.Sales_Rep__c FROM Task WHERE Outreach_Status__c != null LIMIT 5000"),
-    query<Task>("SELECT Id, Subject, CreatedDate, WhatId, Account.Sales_Rep__c FROM Task WHERE Subject LIKE 'Already in conversation%' LIMIT 2000"),
+    query<{ Id: string; Industry: string | null; BillingCountry: string | null; Prospect_Signals__c: string | null; CreatedDate: string; Last_Researched__c: string | null }>(
+      "SELECT Id, Industry, BillingCountry, Prospect_Signals__c, CreatedDate, Last_Researched__c FROM Account WHERE Prospect_Score__c != null LIMIT 5000"),
+    query<Task>("SELECT Id, Subject, Status, CreatedDate, ActivityDate, Outreach_Status__c, Reply_Outcome__c, Lead_Angle__c, WhatId, Account.Sales_Rep__c FROM Task WHERE Outreach_Status__c != null LIMIT 5000"),
+    query<Task>("SELECT Id, Subject, CreatedDate, ActivityDate, WhatId, Account.Sales_Rep__c FROM Task WHERE Subject LIKE 'Already in conversation%' LIMIT 2000"),
     query<Deal>("SELECT Id, StageName, Amount, CloseDate, CreatedDate, Started_On__c, Sales_Rep__c, Client__c, Client__r.Name, Client__r.Confidential__c, Client__r.Sales_Rep__c FROM Opportunity WHERE Client__c != null LIMIT 5000"),
     query<{ Id: string; CreatedDate: string }>("SELECT Id, CreatedDate FROM Contact WHERE AccountId != null LIMIT 10000"),
-    query<{ Id: string; CreatedDate: string; Kind__c: string | null }>("SELECT Id, CreatedDate, Kind__c FROM Brand_Insight__c LIMIT 5000"),
+    query<{ Id: string; CreatedDate: string; Captured_On__c: string | null; Kind__c: string | null }>("SELECT Id, CreatedDate, Captured_On__c, Kind__c FROM Brand_Insight__c LIMIT 5000"),
   ]);
   return { brands, tasks, intros, deals, contacts, insights };
 });
 
 const signalName: Record<string, string> = { us_expansion: "US expansion", ipo: "Going public", funding: "Raised money", global_growth: "Global growth", marketing_push: "Marketing push" };
+/** A record's business date: its own date field (task date, research date, deal start…) when that is earlier than
+ *  the system creation date, which Salesforce stamps on import and can't be back-dated. */
+const on = (created: string, own?: string | null) => (own && Date.parse(`${own.slice(0, 10)}T12:00:00Z`) < Date.parse(created) ? own.slice(0, 10) : created);
 const pretty = (k: string) => signalName[k] ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
 export const loadFacts = cache(async (user: User): Promise<Facts> => {
@@ -71,17 +74,17 @@ export const loadFacts = cache(async (user: User): Promise<Facts> => {
   const replied = r.tasks.filter((t) => t.Outreach_Status__c === "Replied");
   const dealDims = (d: Deal) => ({ rep: d.Sales_Rep__c ?? "Unassigned", client: clientLabel(user, d), stage: d.StageName });
   return {
-    emails: sent.map((t) => ({ date: t.CreatedDate, value: 1, dims: out(t) })),
-    drafts: r.tasks.map((t) => ({ date: t.CreatedDate, value: 1, dims: out(t) })),
-    replies: replied.map((t) => ({ date: t.CreatedDate, value: 1, dims: { ...out(t), outcome: t.Reply_Outcome__c ?? "Unclassified" } })),
-    interested: replied.filter((t) => t.Reply_Outcome__c === "Interested").map((t) => ({ date: t.CreatedDate, value: 1, dims: out(t) })),
-    intros: r.intros.map((t) => ({ date: t.CreatedDate, value: 1, dims: who(t) })),
-    brands: r.brands.map((b) => ({ date: b.CreatedDate, value: 1, dims: { industry: b.Industry ?? "Unknown", country: b.BillingCountry ?? "Unknown", signal: pretty(parseSignals(b.Prospect_Signals__c)[0]?.signal ?? "none") } })),
+    emails: sent.map((t) => ({ date: on(t.CreatedDate, t.ActivityDate), value: 1, dims: out(t) })),
+    drafts: r.tasks.map((t) => ({ date: on(t.CreatedDate, t.ActivityDate), value: 1, dims: out(t) })),
+    replies: replied.map((t) => ({ date: on(t.CreatedDate, t.ActivityDate), value: 1, dims: { ...out(t), outcome: t.Reply_Outcome__c ?? "Unclassified" } })),
+    interested: replied.filter((t) => t.Reply_Outcome__c === "Interested").map((t) => ({ date: on(t.CreatedDate, t.ActivityDate), value: 1, dims: out(t) })),
+    intros: r.intros.map((t) => ({ date: on(t.CreatedDate, t.ActivityDate), value: 1, dims: who(t) })),
+    brands: r.brands.map((b) => ({ date: on(b.CreatedDate, b.Last_Researched__c), value: 1, dims: { industry: b.Industry ?? "Unknown", country: b.BillingCountry ?? "Unknown", signal: pretty(parseSignals(b.Prospect_Signals__c)[0]?.signal ?? "none") } })),
     approached: r.deals.map((d) => ({ date: d.Started_On__c ?? d.CreatedDate ?? d.CloseDate, value: 1, dims: dealDims(d) })),
-    pipeline: r.deals.filter((d) => !["Contracted", "Lost"].includes(d.StageName)).map((d) => ({ date: d.CreatedDate ?? d.CloseDate, value: d.Amount ?? 0, dims: dealDims(d) })),
+    pipeline: r.deals.filter((d) => !["Contracted", "Lost"].includes(d.StageName)).map((d) => ({ date: on(d.CreatedDate ?? d.CloseDate, d.Started_On__c), value: d.Amount ?? 0, dims: dealDims(d) })),
     won: r.deals.filter((d) => d.StageName === "Contracted").map((d) => ({ date: d.CloseDate, value: 1, dims: dealDims(d) })),
     contacts: r.contacts.map((c) => ({ date: c.CreatedDate, value: 1, dims: {} })),
-    insights: r.insights.map((i) => ({ date: i.CreatedDate, value: 1, dims: { kind: i.Kind__c ?? "Other" } })),
+    insights: r.insights.map((i) => ({ date: on(i.CreatedDate, i.Captured_On__c), value: 1, dims: { kind: i.Kind__c ?? "Other" } })),
   };
 });
 

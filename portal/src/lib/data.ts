@@ -582,7 +582,7 @@ export async function dashboard(user: User) {
     myTasks(user, "open"),
     query<Brand>(`SELECT ${BRAND} FROM Account WHERE Prospect_Score__c != null AND (Research_Status__c = null OR Research_Status__c != 'Not a Fit') ORDER BY Prospect_Score__c DESC LIMIT 2000`),
     query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Client__c != null${user.rep ? ` AND Sales_Rep__c = ${q(user.rep)}` : ""} LIMIT 1000`),
-    query<Task>(`SELECT ${TASK} FROM Task WHERE Outreach_Status__c = 'Replied'${mine} ORDER BY LastModifiedDate DESC LIMIT 5`),
+    query<Task>(`SELECT ${TASK} FROM Task WHERE Outreach_Status__c = 'Replied'${mine} ORDER BY ActivityDate DESC NULLS LAST, LastModifiedDate DESC LIMIT 5`),
     listClients(user, true),
   ]);
   // Brands not yet pitched for the rep's own clients (or any client, for a manager).
@@ -593,7 +593,8 @@ export async function dashboard(user: User) {
   return {
     tasks, replies, deals, free, myClients,
     myBrands: [...new Set(deals.filter((d) => d.Sales_Rep__c && OPEN_STAGES.includes(d.StageName)).map((d) => d.AccountId))],
-    newThisWeek: brands.filter((b) => Date.now() - Date.parse(b.CreatedDate) < 7 * 86400000).length,
+    // Discovery date: the research date when it is earlier than CreatedDate (imported history), else CreatedDate.
+    newThisWeek: brands.filter((b) => Date.now() - Math.min(Date.parse(b.CreatedDate), b.Last_Researched__c ? Date.parse(`${b.Last_Researched__c}T12:00:00Z`) : Infinity) < 7 * 86400000).length,
     totalBrands: brands.length,
   };
 }
