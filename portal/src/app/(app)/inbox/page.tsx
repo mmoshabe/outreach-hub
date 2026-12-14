@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { inbox, listProposals, PROPOSAL, type Task } from "@/lib/data";
-import { requireUser, USERS } from "@/lib/session";
+import { listMembers, requireUser } from "@/lib/session";
 import * as A from "@/lib/actions";
 import { Badge, Card, Empty, fmtDate, gmailLink, Hidden, Notice, PageHead, Select, signalShort, statusOf, Tabs } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -32,6 +32,7 @@ function EmailCard({ t, children }: { t: Task; children?: React.ReactNode }) {
 
 export default async function Inbox({ searchParams }: { searchParams: Promise<{ tab?: string; notice?: string; ok?: string }> }) {
   const user = await requireUser();
+  const USERS = await listMembers(); // includes deactivated members, for "Asked by"
   const sp = await searchParams;
   const [{ emails, followups, fixes }, proposals] = await Promise.all([inbox(user), listProposals(user)]);
   const drafts = emails.filter((t) => t.Outreach_Status__c === "Drafted");

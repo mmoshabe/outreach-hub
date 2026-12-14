@@ -37,6 +37,7 @@ with a person and who to ask, never the client's name or details, on any page or
 | **Search** | ⌘K (or the search icon) opens *Jump to*: go to any page or search brands, people and deals |
 | **Team view** (managers) | Work by rep and by client, which opening angle gets replies, intros suggested instead of cold emails, duplicate approaches stopped |
 | **Targeting criteria** (managers; reps can read it) | Signals and their weights, the shortlist score and decision-maker titles. Saved in Salesforce; the n8n workflows load them on every run |
+| **Team members** (managers, under Settings) | Add people as reps or managers, switch roles, deactivate or reactivate them. Stored with the team settings in Salesforce; the sign-in list, rep pickers, Team view and Claude connector all use it. Shows each rep's brands and open deals and whether they have a Claude connector token |
 | **Automations** | What runs and when, the last runs, and buttons to run imports, drafts or reply checks now |
 
 **One deal per brand and client.** Starting outreach opens (or reuses) a deal for that brand and client, owned by

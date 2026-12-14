@@ -1,13 +1,12 @@
 import type { Client } from "@/lib/data";
-import { USERS } from "@/lib/session";
 import { Field, Hidden, Input, Select, Textarea } from "@/components/ui";
 import { Submit } from "@/components/client";
 
-export function ClientFields({ c, action, from, submit }: { c?: Client; action: (f: FormData) => Promise<void>; from: string; submit: string }) {
+export function ClientFields({ c, reps, action, from, submit }: { c?: Client; reps: string[]; action: (f: FormData) => Promise<void>; from: string; submit: string }) {
   return (
     <form action={action} className="grid gap-4 md:grid-cols-2"><Hidden values={{ id: c?.Id ?? "", from }} />
       <Field label="Client name"><Input name="name" required defaultValue={c?.Name} placeholder="e.g. Anatolia SK…" /></Field>
-      <Field label="Rep" hint="Who runs outreach for this client."><Select name="rep" defaultValue={c?.Sales_Rep__c ?? ""} placeholder="Nobody yet" options={USERS.filter((u) => u.rep).map((u) => u.rep!)} /></Field>
+      <Field label="Rep" hint="Who runs outreach for this client."><Select name="rep" defaultValue={c?.Sales_Rep__c ?? ""} placeholder="Nobody yet" options={c?.Sales_Rep__c && !reps.includes(c.Sales_Rep__c) ? [...reps, c.Sales_Rep__c] : reps} /></Field>
       <Field label="Sport"><Input name="sport" defaultValue={c?.Sport__c ?? ""} placeholder="e.g. Football…" /></Field>
       <Field label="Region" hint="Where it plays and is followed. Brands that said they want this region appear in the Go back to list."><Input name="region" defaultValue={c?.Region__c ?? ""} placeholder="e.g. Turkey, Europe…" /></Field>
       <Field label="Pitch" hint="What the client offers sponsors. Drafts may say nothing about the client beyond this." className="md:col-span-2"><Textarea name="pitch" required rows={4} defaultValue={c?.Pitch__c ?? ""} /></Field>

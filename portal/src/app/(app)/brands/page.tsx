@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { listBrands } from "@/lib/data";
-import { requireUser, USERS } from "@/lib/session";
+import { listUsers, requireUser } from "@/lib/session";
 import { parseSignals } from "@/lib/rules";
 import { loadSettings } from "@/lib/settings";
 import { Badge, fmtDate, Input, LinkButton, Notice, PageHead, Pager, Score, Select, signalShort, bandCls, bandSearchCls, bandSelectCls } from "@/components/ui";
@@ -11,6 +11,7 @@ type SP = { q?: string; owner?: string; status?: string; min?: string; signal?: 
 
 export default async function Brands({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
+  const USERS = await listUsers();
   const sp = await searchParams;
   const [res, settings] = await Promise.all([listBrands({ ...sp, page: Number(sp.page) || 1 }, user), loadSettings()]);
   const qs = (over: Partial<SP>) => {

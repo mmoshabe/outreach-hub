@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { login } from "@/lib/actions";
-import { currentUser, USERS } from "@/lib/session";
+import { currentUser, listUsers } from "@/lib/session";
 import { Submit } from "@/components/client";
 
 export default async function Login() {
   if (await currentUser()) redirect("/");
+  const USERS = await listUsers();
   return (
     <main className="flex min-h-screen items-center justify-center bg-ash-100 p-6">
       <div className="w-full max-w-[360px]">

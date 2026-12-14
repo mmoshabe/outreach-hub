@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Mail, Phone, Plus } from "lucide-react";
 import { clientLabel, getBrand, OPEN_STAGES, STAGES } from "@/lib/data";
-import { requireUser, USERS } from "@/lib/session";
+import { listUsers, requireUser } from "@/lib/session";
 import { isDecisionMaker, parseSignals } from "@/lib/rules";
 import { loadSettings } from "@/lib/settings";
 import { picklists } from "@/lib/salesforce";
@@ -15,6 +15,7 @@ type SP = { tab?: string; notice?: string; ok?: string };
 
 export default async function BrandPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const user = await requireUser();
+  const USERS = await listUsers();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const [found, settings, acc] = await Promise.all([getBrand(id, user), loadSettings(), picklists("Account")]);
   if (!found) notFound();

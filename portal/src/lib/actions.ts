@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import * as D from "./data";
 import { startWorkflow, type Workflow } from "./n8n";
 import { optional } from "./config";
-import { endSession, requireUser, startSession, USERS, type User } from "./session";
+import { endSession, listMembers, listUsers, requireUser, startSession, type User } from "./session";
+import type { Member } from "./settings";
 import { SalesforceError } from "./salesforce";
 import { parseCsv, type Signal } from "./rules";
 import { loadSettings, saveSettings, type Settings } from "./settings";
@@ -34,7 +35,7 @@ async function act(form: FormData, fn: (u: User) => Promise<string | D.Result | 
 /* auth */
 export async function login(form: FormData) {
   const user = str(form, "user");
-  if (!USERS.some((u) => u.id === user)) redirect("/login");
+  if (!(await listUsers()).some((u) => u.id === user)) redirect("/login");
   await startSession(user);
   redirect("/");
 }
@@ -227,7 +228,7 @@ export async function saveSettingsAction(form: FormData) {
       property: cur.property, // each client's pitch now lives on its Client record
       signals, shortlist_min_score: num("min_score", 0, 50, cur.shortlist_min_score), decision_maker_titles: [...new Set(titles)],
       discovery: { brands: num("brands", 1, 10, cur.discovery.brands), max_searches: num("searches", 1, 20, cur.discovery.max_searches) },
-      drafts_per_run: num("drafts", 1, 10, cur.drafts_per_run), targets: cur.targets,
+      drafts_per_run: num("drafts", 1, 10, cur.drafts_per_run), targets: cur.targets, members: cur.members,
     }, u.name);
     const n = str(form, "rescore") === "1" ? await D.rescoreAll() : -1;
     return `Settings saved. The automations use them from their next run.${n >= 0 ? ` ${n} brand score(s) updated.` : ""}`;
@@ -246,6 +247,45 @@ export async function saveTargetsAction(form: FormData) {
     }
     await saveSettings({ ...cur, targets }, u.name);
     return `Targets saved: ${Object.keys(targets).length} metric${Object.keys(targets).length === 1 ? "" : "s"} have a monthly target.`;
+  }, { role: "manager" });
+}
+
+/* team members */
+async function saveMembers(members: Member[], by: string) {
+  const { _id, _updatedBy, _updatedAt, ...cur } = await loadSettings(); // eslint-disable-line @typescript-eslint/no-unused-vars
+  await saveSettings({ ...cur, members }, by);
+}
+const activeManagers = (ms: Member[]) => ms.filter((m) => m.active && m.role === "manager").length;
+
+export async function addMemberAction(form: FormData) {
+  await act(form, async (u) => {
+    const name = str(form, "name").replace(/\s+/g, " ").trim();
+    const role = str(form, "role") === "manager" ? "manager" : "rep";
+    if (!/^[\p{L}][\p{L} .'-]{0,38}[\p{L}.]$/u.test(name)) throw new Error("Use a name of 2 to 40 letters (spaces, apostrophes, dots and hyphens are fine).");
+    const members = await listMembers();
+    if (members.some((m) => m.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already a member called ${name}.`);
+    const base = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "member";
+    let id = base, n = 2;
+    while (members.some((m) => m.id === id)) id = `${base}-${n++}`;
+    await saveMembers([...members, { id, name, role, active: true }], u.name);
+    return `${name} added as a ${role}. They can sign in now${role === "rep" ? " and can be assigned brands, deals and clients" : ""}.`;
+  }, { role: "manager" });
+}
+
+export async function updateMemberAction(form: FormData) {
+  await act(form, async (u) => {
+    const members = await listMembers();
+    const m = members.find((x) => x.id === str(form, "id"));
+    if (!m) throw new Error("That member no longer exists.");
+    const next: Member = { ...m };
+    if (form.has("role")) next.role = str(form, "role") === "manager" ? "manager" : "rep";
+    if (form.has("active")) next.active = str(form, "active") === "1";
+    if (m.id === u.id && (!next.active || next.role !== m.role)) throw new Error("You can't deactivate yourself or change your own role.");
+    const after = members.map((x) => (x.id === m.id ? next : x));
+    if (!activeManagers(after)) throw new Error("Keep at least one active manager.");
+    await saveMembers(after, u.name);
+    if (next.active !== m.active) return next.active ? `${m.name} can sign in again.` : `${m.name} is deactivated: they can't sign in, and their brands and deals keep their name.`;
+    return `${m.name} is now a ${next.role}.`;
   }, { role: "manager" });
 }
 

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { loadSettings } from "@/lib/settings";
 import { saveSettingsAction } from "@/lib/actions";
-import { Badge, Card, Field, fmtDate, Hidden, Input, Notice, PageHead, Textarea } from "@/components/ui";
+import { Badge, Card, Tabs, Field, fmtDate, Hidden, Input, Notice, PageHead, Textarea } from "@/components/ui";
 import { SignalDefEditor, Submit } from "@/components/client";
+import { SETTINGS_TABS } from "./tabs";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ notice?: string; ok?: string }> }) {
   const user = await requireUser();
@@ -24,6 +25,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHead title="Settings" sub={<>One set of criteria for the whole team, used by discovery, imports and drafting from their next run. {s._updatedAt && <>Last saved by {s._updatedBy ?? "—"} on {fmtDate(s._updatedAt)}.</>}</>} />
+      <Tabs active="criteria" items={SETTINGS_TABS} />
       <Notice text={sp.notice} ok={sp.ok} />
       <form action={saveSettingsAction} className="space-y-6"><Hidden values={{ from: "/settings" }} />
         <Card title="Signals: what makes a brand worth approaching now">

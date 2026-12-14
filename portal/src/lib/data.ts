@@ -2,7 +2,7 @@ import "server-only";
 import { composite, isId, query, sf, soqlString as q } from "./salesforce";
 import { CLAIM_DAYS, conflictFor, emailDomain, formatSignals, isDecisionMaker, normDomain, parseSignals, score, type Signal } from "./rules";
 import { loadSettings, type Settings } from "./settings";
-import { USERS, type User } from "./session";
+import { listUsers, type User } from "./session";
 
 // Every read and write goes to Salesforce, the single record. The portal keeps nothing of its own.
 
@@ -663,7 +663,7 @@ export async function decideProposal(user: User, taskId: string, approve: boolea
   let result: Result = { ok: true, message: "Rejected. Nothing was changed." };
   if (approve) {
     if (p.kind === "start_outreach") {
-      const proposer = USERS.find((u) => u.id === p.by) ?? user;
+      const proposer = (await listUsers()).find((u) => u.id === p.by) ?? user;
       result = await startOutreach(user.role === "manager" ? user : proposer, p.brandId, p.clientId, user.role === "manager" ? (p.rep ?? proposer.rep) : undefined);
     } else {
       await addInsight(p.insight);

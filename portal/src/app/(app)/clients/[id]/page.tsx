@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getClient, OPEN_STAGES } from "@/lib/data";
-import { requireUser } from "@/lib/session";
+import { listReps, requireUser } from "@/lib/session";
 import * as A from "@/lib/actions";
 import { Badge, Card, Empty, fmtDate, fmtMoney, Hidden, Notice, Stat, StatStrip, TopBar } from "@/components/ui";
 import { ConfirmSubmit, Editable } from "@/components/client";
@@ -56,7 +56,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         </div>
         <div className="space-y-6">
           <Card title="Pitch">
-            {mine ? <Editable label="Edit client" view={<ClientView c={c} />}><ClientFields c={c} action={A.updateClientAction} from={from} submit="Save client" /></Editable> : <ClientView c={c} />}
+            {mine ? <Editable label="Edit client" view={<ClientView c={c} />}><ClientFields c={c} reps={await listReps()} action={A.updateClientAction} from={from} submit="Save client" /></Editable> : <ClientView c={c} />}
           </Card>
           {user.role === "manager" && <Card title="Danger zone"><form action={A.deleteClientAction}><Hidden values={{ id: c.Id, from }} /><ConfirmSubmit confirm="Delete this client? Only possible if it has no deals.">Delete client</ConfirmSubmit></form></Card>}
         </div>

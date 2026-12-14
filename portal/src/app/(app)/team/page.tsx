@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { OPEN_STAGES, team } from "@/lib/data";
-import { requireUser, USERS } from "@/lib/session";
+import { listUsers, requireUser } from "@/lib/session";
 import { Card, Empty, fmtDate, fmtMoney, PageHead, signalShort, Stat, StatStrip } from "@/components/ui";
 
 export default async function Team() {
   await requireUser("manager");
+  const USERS = await listUsers();
   const { brands, tasks, stopped, deals, intros, insights, clients, dealOfTask } = await team();
   const sent = tasks.filter((t) => t.Outreach_Status__c === "Sent" || t.Outreach_Status__c === "Replied");
   const replied = tasks.filter((t) => t.Outreach_Status__c === "Replied");
