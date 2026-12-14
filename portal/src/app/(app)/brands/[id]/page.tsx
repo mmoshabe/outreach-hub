@@ -36,6 +36,12 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const mayResearch = b.Research_Status__c !== "Not a Fit" && await canResearch(user, b, allDeals);
   const research = await researchState(b.Id);
   const researchLabel = b.Last_Researched__c ? "Research again" : "Research";
+  // The button always shows; when it can't be used, it says why.
+  const researchBlocked = b.Research_Status__c === "Not a Fit" ? "Marked Not a fit. Put it back on the list to research it."
+    : !mayResearch ? `Only a manager, or the rep working ${b.Name}, can research it.`
+    : research.today ? "Already researched today. One run per brand per day keeps AI costs down."
+    : !b.Website_Domain__c ? "Add the brand's website first (Edit brand), so research finds the right company."
+    : null;
   return (
     <>
       <TopBar title={b.Name} back={{ href: "/brands", label: "Brands" }} />
@@ -59,14 +65,15 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {b.Last_Researched__c && <span className="text-sm text-ash-500">Researched {fmtDate(b.Last_Researched__c)}</span>}
-          {mayResearch && (research.running
+          {research.running
             ? <span role="status" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-tint px-3 text-sm text-ink-700"><Spinner size={13} />Researching…</span>
-            : research.today
-              ? <span className="inline-flex h-8 items-center rounded-full bg-fill px-3 text-sm text-ash-500" title="One research run per brand per day keeps AI costs down.">Researched today</span>
-              : !b.Website_Domain__c
-                ? <span className="inline-flex h-8 cursor-not-allowed items-center gap-1.5 rounded-full bg-fill px-3 text-sm text-ash-400" title="Add the brand's website first (Edit brand), so research finds the right company."><Sparkles size={14} />{researchLabel}</span>
-                : <form action={A.researchAgainAction} title={`Claude searches the web for this brand: company details, current decision-makers and sourced signals. Fills empty fields only and re-scores it (${RESEARCH_COST}).`}>
-                    <Hidden values={{ id: b.Id, from }} /><Submit variant="secondary" pendingText="Starting research…"><Sparkles size={14} />{researchLabel}</Submit></form>)}
+            : researchBlocked
+              ? <span className="flex flex-col items-end gap-0.5">
+                  <button type="button" disabled aria-describedby="research-why" className="inline-flex h-8 cursor-not-allowed items-center gap-1.5 rounded-full border border-line bg-fill px-3 text-sm text-ash-400"><Sparkles size={14} />{researchLabel}</button>
+                  <span id="research-why" className="max-w-64 text-right text-xs text-ash-500">{researchBlocked}</span>
+                </span>
+              : <form action={A.researchAgainAction} title={`Claude searches the web for this brand: company details, current decision-makers and sourced signals. Fills empty fields only and re-scores it (${RESEARCH_COST}).`}>
+                  <Hidden values={{ id: b.Id, from }} /><Submit variant="secondary" pendingText="Starting research…"><Sparkles size={14} />{researchLabel}</Submit></form>}
           {b.Research_Status__c !== "Not a Fit"
             ? <form action={A.brandStatusAction}><Hidden values={{ id: b.Id, from, status: "Not a Fit" }} /><Submit variant="ghost" pendingText="…">Not a fit</Submit></form>
             : <form action={A.brandStatusAction}><Hidden values={{ id: b.Id, from, status: "Researched" }} /><Submit variant="ghost" pendingText="…">Back on the list</Submit></form>}
