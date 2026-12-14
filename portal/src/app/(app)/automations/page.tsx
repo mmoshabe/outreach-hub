@@ -14,7 +14,7 @@ export default async function Automations({ searchParams }: { searchParams: Prom
     { key: "discover", name: "Find new brands", when: "By hand (or weekly)", cost: "$0.50–2 per run", last: a.brand, lastLabel: "Newest brand",
       what: `Claude searches the web for up to ${a.settings.discovery.brands} brands showing the team's signals, keeps only facts with a source it actually found, scores them, flags partner conflicts, and adds them to the shared list.`,
       enabled: discovery, off: user.role === "manager" ? "Switched off in this demo to avoid AI costs." : "Managers run discovery." },
-    { key: "research", name: "Research a brand", when: "From a brand's page", cost: "About $0.30–0.60 per brand", last: a.research, lastLabel: "Last refresh",
+    { key: "research", name: "Research a brand", when: "From a brand's page", cost: "About $0.50–1.00 per brand", last: a.research, lastLabel: "Last refresh",
       what: "Research on a brand's page: Claude searches the web for that brand's company details, current decision-makers and latest signals. Only facts and people with a source it actually found are kept; empty fields are filled (never overwritten), new decision-makers are added to People, the brand is re-scored and the run is logged. One run per brand per day, and a daily cap for the team.",
       enabled: true, manual: true, off: "" },
     { key: "contacts", name: "Import from the inbox sheet", when: "Every 15 minutes", cost: "Free", last: a.contact, lastLabel: "Newest contact",

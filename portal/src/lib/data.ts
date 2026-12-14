@@ -702,7 +702,7 @@ export async function decideProposal(user: User, taskId: string, approve: boolea
 
 /* ---------------------------------------------------------------- research one brand */
 
-export const RESEARCH_COST = "about $0.30–0.60";
+export const RESEARCH_COST = "about $0.50–1.00";
 const RESEARCH_ASKED = "Research requested by ";
 const RESEARCH_DONE = "Research refreshed";
 const RESEARCH_TIMEOUT_MS = 15 * 60000;
