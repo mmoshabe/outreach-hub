@@ -6,13 +6,15 @@ import { startWorkflow, type Workflow } from "./n8n";
 import { optional } from "./config";
 import { endSession, listMembers, listUsers, requireUser, startSession, type User } from "./session";
 import type { Member } from "./settings";
-import { SalesforceError } from "./salesforce";
+import { asActor, SalesforceError } from "./salesforce";
 import { parseCsv, type Signal } from "./rules";
-import { loadSettings, saveSettings, type Settings } from "./settings";
+import { AUTO_START_DEFAULTS, loadSettings, saveSettings, type Settings } from "./settings";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-const withNotice = (path: string, message: string, ok: boolean) =>
-  `${path}${path.includes("?") ? "&" : "?"}notice=${encodeURIComponent(message.slice(0, 400))}&ok=${ok ? 1 : 0}`;
+const withNotice = (to: string, message: string, ok: boolean) => {
+  const [path, hash] = to.split("#");
+  return `${path}${path.includes("?") ? "&" : "?"}notice=${encodeURIComponent(message.slice(0, 400))}&ok=${ok ? 1 : 0}${hash ? `#${hash}` : ""}`;
+};
 const friendly = (e: unknown) => (e instanceof SalesforceError || e instanceof Error ? e.message : "Something went wrong.")
   .replace(/^FIELD_CUSTOM_VALIDATION_EXCEPTION:?\s*/, "");
 
@@ -23,7 +25,7 @@ async function act(form: FormData, fn: (u: User) => Promise<string | D.Result | 
   if (opts.role && user.role !== opts.role) redirect(withNotice(from, "Only a manager can do that.", false));
   let msg = "Saved.", ok = true, to = from;
   try {
-    const r = await fn(user);
+    const r = await asActor(user.name, () => fn(user));
     if (typeof r === "string") msg = r;
     else if (r) { msg = r.message; ok = r.ok; }
     if (ok && opts.to) to = opts.to;
@@ -234,10 +236,21 @@ export async function saveSettingsAction(form: FormData) {
       property: cur.property, // each client's pitch now lives on its Client record
       signals, shortlist_min_score: num("min_score", 0, 50, cur.shortlist_min_score), decision_maker_titles: [...new Set(titles)],
       discovery: { brands: num("brands", 1, 10, cur.discovery.brands), max_searches: num("searches", 1, 20, cur.discovery.max_searches) },
-      drafts_per_run: num("drafts", 1, 10, cur.drafts_per_run), targets: cur.targets, members: cur.members,
+      drafts_per_run: num("drafts", 1, 10, cur.drafts_per_run), targets: cur.targets, members: cur.members, auto_start: cur.auto_start, sla: cur.sla,
     }, u.name);
     const n = str(form, "rescore") === "1" ? await D.rescoreAll() : -1;
     return `Settings saved. The automations use them from their next run.${n >= 0 ? ` ${n} brand score(s) updated.` : ""}`;
+  }, { role: "manager" });
+}
+
+/* service levels */
+export async function saveSlaAction(form: FormData) {
+  await act(form, async (u) => {
+    const { _id, _updatedBy, _updatedAt, ...cur } = await loadSettings(); // eslint-disable-line @typescript-eslint/no-unused-vars
+    const n = (k: string, lo: number, hi: number) => { const v = Number(str(form, k)); if (!isFinite(v) || v < lo || v > hi) throw new Error(`Use a number from ${lo} to ${hi}.`); return Math.round(v); };
+    const sla = { reply_hours: n("reply_hours", 1, 168), draft_days: n("draft_days", 1, 30) };
+    await saveSettings({ ...cur, sla }, u.name);
+    return `Service levels saved: follow up on replies within ${sla.reply_hours} hours; send drafts within ${sla.draft_days} days.`;
   }, { role: "manager" });
 }
 
@@ -253,6 +266,28 @@ export async function saveTargetsAction(form: FormData) {
     }
     await saveSettings({ ...cur, targets }, u.name);
     return `Targets saved: ${Object.keys(targets).length} metric${Object.keys(targets).length === 1 ? "" : "s"} have a monthly target.`;
+  }, { role: "manager" });
+}
+
+/* automatic outreach start */
+export async function saveAutoStartAction(form: FormData) {
+  await act(form, async (u) => {
+    const { _id, _updatedBy, _updatedAt, ...cur } = await loadSettings(); // eslint-disable-line @typescript-eslint/no-unused-vars
+    const num = (k: string, lo: number, hi: number, d: number) => { const v = Number(str(form, k)); return str(form, k) && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
+    const prev = { ...AUTO_START_DEFAULTS, ...(cur.auto_start ?? {}) };
+    const next = { enabled: str(form, "enabled") === "1", min_score: num("min_score", 1, 50, prev.min_score), per_day: num("per_day", 1, 20, prev.per_day) };
+    await saveSettings({ ...cur, auto_start: next }, u.name);
+    return next.enabled
+      ? `Automatic start is on: approved brands scoring ${next.min_score}+ start outreach by themselves (up to ${next.per_day} a day), checked every 5 minutes.`
+      : "Automatic start is off. Outreach starts only when someone clicks Start outreach.";
+  }, { role: "manager" });
+}
+export async function runAutoStartAction(form: FormData) {
+  await act(form, async () => {
+    const r = await D.autoStartOutreach({ force: true });
+    if (!r.started.length) return { ok: true, message: r.skipped };
+    try { await startWorkflow("drafts"); } catch { /* the 5-minute schedule picks them up */ }
+    return `Started: ${r.started.join("; ")}. Drafts reach each rep's mailbox in a few minutes.`;
   }, { role: "manager" });
 }
 

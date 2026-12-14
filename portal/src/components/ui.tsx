@@ -184,3 +184,31 @@ export function statusOf(t: Pick<Task, "Outreach_Status__c" | "Reply_Outcome__c"
 }
 
 export const gmailLink = (threadId: string | null) => (threadId ? `https://mail.google.com/mail/u/0/#all/${threadId}` : null);
+
+/** A team member's name that opens their page. */
+export function PersonLink({ name, children, className = "" }: { name: string | null | undefined; children?: ReactNode; className?: string }) {
+  if (!name) return <>{children ?? "–"}</>;
+  return <Link href={`/people/${encodeURIComponent(name)}`} className={`text-ink-600 hover:underline ${className}`}>{children ?? name}</Link>;
+}
+
+const fmtWhen = (d: string) => new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+/** "Added 3 Dec 2026 by Sam · Last changed 12 Dec 2026, 14:05 by Priya". */
+export function RecordInfo({ r, className = "" }: { r: { CreatedDate?: string; LastModifiedDate?: string; Added_By__c?: string | null; Changed_By__c?: string | null }; className?: string }) {
+  if (!r.CreatedDate && !r.LastModifiedDate) return null;
+  const by = (n?: string | null) => (n ? <> by <PersonOrBot name={n} /></> : null);
+  const changed = r.LastModifiedDate && r.CreatedDate && Math.abs(Date.parse(r.LastModifiedDate) - Date.parse(r.CreatedDate)) > 60_000;
+  return (
+    <div className={`text-xs text-ash-500 ${className}`}>
+      {r.CreatedDate && <span title={fmtWhen(r.CreatedDate)}>Added {fmtDate(r.CreatedDate)}{by(r.Added_By__c)}</span>}
+      {changed && <><span className="mx-1.5 text-ash-300">·</span><span>Last changed {fmtWhen(r.LastModifiedDate!)}{by(r.Changed_By__c)}</span></>}
+    </div>
+  );
+}
+/** A person's name links to their page; an automation's name ("Draft writer") and "X via Claude" are shown as they are. */
+const AUTOMATIONS = ["Brand discovery", "Inbox sheet import", "Research automation", "Draft writer", "Reply tracker", "Auto-start"];
+export function PersonOrBot({ name }: { name: string }) {
+  const bot = AUTOMATIONS.includes(name) || name.endsWith("(inbox sheet)");
+  if (bot) return <span className="text-ash-700" title="An automation">{name}</span>;
+  const m = name.match(/^(.*) via Claude$/);
+  return m ? <><PersonLink name={m[1]} /> <span className="text-ash-400">via Claude</span></> : <PersonLink name={name} />;
+}

@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { buildServer } from "@/lib/mcp";
 import { optional } from "@/lib/config";
+import { asActor } from "@/lib/salesforce";
 import { listUsers, type User } from "@/lib/session";
 
 // Claude connector endpoint (MCP over Streamable HTTP, stateless).
@@ -30,7 +31,7 @@ const handler = createMcpHandler(({ authInfo }) => {
 async function serve(req: Request) {
   const user = await userFor(req);
   if (!user) return Response.json({ error: "Unauthorized: send Authorization: Bearer <your MCP token>." }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
-  return handler.fetch(req, { authInfo: { token: "redacted", clientId: user.id, scopes: [], extra: { user } } });
+  return asActor(`${user.name} via Claude`, () => handler.fetch(req, { authInfo: { token: "redacted", clientId: user.id, scopes: [], extra: { user } } }));
 }
 
 export const POST = serve;

@@ -4,6 +4,8 @@ import { query, sf } from "./salesforce";
 // The team's shared settings, stored in Salesforce (Outreach_Setting__c "default") and read by every n8n run.
 /** A portal team member; see Settings → Team members. */
 export type Member = { id: string; name: string; role: "rep" | "manager"; active: boolean };
+export type AutoStart = { enabled: boolean; min_score: number; per_day: number };
+export const AUTO_START_DEFAULTS: AutoStart = { enabled: false, min_score: 8, per_day: 5 };
 export type SignalDef = { label: string; weight: number };
 export type Settings = {
   property: { name: string; summary: string; ask: string; existing_partner_categories: string[] };
@@ -14,6 +16,10 @@ export type Settings = {
   drafts_per_run: number;
   /** Monthly targets per metric key (see lib/metrics.ts), set on the Targets page. */
   targets?: Record<string, number>;
+  /** Start outreach by itself for high-scoring, approved brands (off unless a manager switches it on). */
+  auto_start?: AutoStart;
+  /** Service levels (see lib/sla.ts). */
+  sla?: { reply_hours: number; draft_days: number };
   /** The team; missing means the defaults in lib/session.ts. */
   members?: Member[];
 };

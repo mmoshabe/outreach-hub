@@ -2,7 +2,7 @@ import Link from "next/link";
 import { clientLabel, listClients, listDeals, STAGES } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { moveDealAction } from "@/lib/actions";
-import { Badge, fmtDate, fmtMoney, Hidden, Notice, PageHead, Tabs } from "@/components/ui";
+import { Badge, fmtDate, fmtMoney, Hidden, Notice, PageHead, Tabs, PersonLink } from "@/components/ui";
 import { Submit } from "@/components/client";
 
 export default async function Deals({ searchParams }: { searchParams: Promise<{ scope?: string; notice?: string; ok?: string }> }) {
@@ -28,7 +28,7 @@ export default async function Deals({ searchParams }: { searchParams: Promise<{ 
                   <div key={d.Id} className="rounded-lg border border-line bg-ash-50 p-3">
                     <Link href={`/deals/${d.Id}`} className="block font-[450] text-ash-900 hover:text-ink-700">{d.Account?.Name ?? d.Name}</Link>
                     <div className="mt-1 flex flex-wrap gap-1 text-xs">
-                      {d.Sales_Rep__c && <Badge tone={d.Sales_Rep__c === user.rep ? "green" : "blue"}>{d.Sales_Rep__c}</Badge>}{d.Client__r && <Badge>{clientLabel(user, d)}</Badge>}
+                      {d.Sales_Rep__c && <Badge tone={d.Sales_Rep__c === user.rep ? "green" : "blue"}><PersonLink name={d.Sales_Rep__c} className="!text-inherit" /></Badge>}{d.Client__r && <Badge>{clientLabel(user, d)}</Badge>}
                       {d.Partnership_Tier__c && <Badge tone="violet">{d.Partnership_Tier__c}</Badge>}
                       {d.Draft_Status__c === "Needs Fix" && <Badge tone="red">Draft needs fix</Badge>}
                     </div>

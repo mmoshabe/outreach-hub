@@ -7,7 +7,7 @@ import { query } from "@/lib/salesforce";
 import { isDecisionMaker } from "@/lib/rules";
 import { loadSettings } from "@/lib/settings";
 import * as A from "@/lib/actions";
-import { Badge, Card, Empty, fmtDate, gmailLink, Hidden, Notice, PageHead, signalShort, statusOf, Textarea } from "@/components/ui";
+import { Badge, Card, Empty, fmtDate, gmailLink, Hidden, Notice, PageHead, signalShort, statusOf, Textarea, RecordInfo } from "@/components/ui";
 import { ConfirmSubmit, Editable, Submit } from "@/components/client";
 import { ContactFields } from "../contact-form";
 
@@ -22,7 +22,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHead back={{ href: "/contacts", label: "Contacts" }} title={c.Name}
-        sub={<span className="flex flex-wrap items-center gap-2">{c.Title ?? "No title"}{c.Account && <>at <Link href={`/brands/${c.Account.Id}`} className="text-ink-600 hover:underline">{c.Account.Name}</Link></>}{isDecisionMaker(c.Title, settings.decision_maker_titles) ? <Badge tone="green">Decision-maker</Badge> : <Badge tone="amber">Not a decision-maker</Badge>}</span>} />
+        sub={<span className="flex flex-wrap items-center gap-2">{c.Title ?? "No title"}{c.Account && <>at <Link href={`/brands/${c.Account.Id}`} className="text-ink-600 hover:underline">{c.Account.Name}</Link></>}{isDecisionMaker(c.Title, settings.decision_maker_titles) ? <Badge tone="green">Decision-maker</Badge> : <Badge tone="amber">Not a decision-maker</Badge>}<RecordInfo r={c} className="basis-full" /></span>} />
       <Notice text={sp.notice} ok={sp.ok} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">

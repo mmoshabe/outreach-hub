@@ -4,7 +4,7 @@ import { OPEN_STAGES } from "@/lib/data";
 import { listMembers, requireUser } from "@/lib/session";
 import { addMemberAction, updateMemberAction } from "@/lib/actions";
 import { ConfirmSubmit, Submit } from "@/components/client";
-import { Badge, Field, Hidden, Input, Notice, PageHead, Select, Tabs } from "@/components/ui";
+import { Badge, Field, Hidden, Input, Notice, PageHead, Select, Tabs, PersonLink } from "@/components/ui";
 import { SETTINGS_TABS } from "../tabs";
 
 export default async function Members({ searchParams }: { searchParams: Promise<{ notice?: string; ok?: string }> }) {
@@ -45,7 +45,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
                 <td className="py-2.5 pr-4">
                   <div className="flex items-center gap-2.5">
                     <span aria-hidden className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-[520] ${m.active ? "bg-tint text-ink-700" : "bg-fill text-ash-400"}`}>{m.name.slice(0, 1).toUpperCase()}</span>
-                    <div><div className="font-[450] text-ash-900">{m.name}{self && <span className="font-normal text-ash-500"> (you)</span>}</div>
+                    <div><div className="font-[450] text-ash-900"><PersonLink name={m.name} className="!text-ash-900" />{self && <span className="font-normal text-ash-500"> (you)</span>}</div>
                       <div className="text-xs text-ash-500">{m.active ? "Can sign in" : "Deactivated"}</div></div>
                   </div>
                 </td>

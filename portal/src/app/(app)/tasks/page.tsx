@@ -3,7 +3,7 @@ import { myTasks } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { query, soqlString } from "@/lib/salesforce";
 import * as A from "@/lib/actions";
-import { Badge, Card, Empty, Field, fmtDate, Hidden, Input, Notice, PageHead, Select, statusOf, Tabs, Textarea } from "@/components/ui";
+import { Badge, Card, Empty, Field, fmtDate, Hidden, Input, Notice, PageHead, Select, statusOf, Tabs, Textarea, PersonOrBot } from "@/components/ui";
 import { ConfirmSubmit, Reveal, Submit } from "@/components/client";
 
 export default async function Tasks({ searchParams }: { searchParams: Promise<{ show?: string; notice?: string; ok?: string }> }) {
@@ -46,7 +46,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
                   <button className={`flex h-5 w-5 items-center justify-center rounded border text-xs ${show === "done" ? "border-ink-500 bg-ink-500 text-white" : "border-ash-300 hover:border-ink-500 hover:bg-ink-50"}`} title={show === "done" ? "Reopen" : "Mark done"}>{show === "done" ? "✓" : ""}</button></form>
                 <div className="min-w-0 flex-1">
                   <div className={`text-sm font-[450] ${show === "done" ? "text-ash-400 line-through" : "text-ash-800"}`}>{t.Subject}</div>
-                  <div className="text-xs text-ash-500">{t.Account ? <Link href={`/brands/${t.Account.Id}`} className="hover:underline">{t.Account.Name}</Link> : t.What?.Name ?? "—"}{t.Who ? ` · ${t.Who.Name}` : ""}{t.ActivityDate ? ` · due ${fmtDate(t.ActivityDate)}` : ""}{user.role === "manager" && t.Account?.Sales_Rep__c ? ` · ${t.Account.Sales_Rep__c}` : ""}</div>
+                  <div className="text-xs text-ash-500">{t.Account ? <Link href={`/brands/${t.Account.Id}`} className="hover:underline">{t.Account.Name}</Link> : t.What?.Name ?? "—"}{t.Who ? ` · ${t.Who.Name}` : ""}{t.ActivityDate ? ` · due ${fmtDate(t.ActivityDate)}` : ""} · added {fmtDate(t.CreatedDate)}{t.Added_By__c && <> by <PersonOrBot name={t.Added_By__c} /></>}{t.Changed_By__c && t.Changed_By__c !== t.Added_By__c && <> · last changed by <PersonOrBot name={t.Changed_By__c} /></>}{user.role === "manager" && t.Account?.Sales_Rep__c ? ` · ${t.Account.Sales_Rep__c}` : ""}</div>
                   {t.Description && <details className="mt-1 text-sm"><summary className="cursor-pointer text-xs text-ink-600">Details</summary><pre className="mt-1 whitespace-pre-wrap rounded-lg bg-ash-100 p-3 font-sans text-ash-700">{t.Description}</pre></details>}
                 </div>
                 {t.Priority === "High" && <Badge tone="red">High</Badge>}

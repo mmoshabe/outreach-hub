@@ -4,7 +4,7 @@ import { clientLabel, getDeal, STAGES } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { picklists } from "@/lib/salesforce";
 import * as A from "@/lib/actions";
-import { Badge, Card, Empty, Field, fmtDate, fmtMoney, Hidden, Input, Notice, PageHead, Select, statusOf, Textarea } from "@/components/ui";
+import { Badge, Card, Empty, Field, fmtDate, fmtMoney, Hidden, Input, Notice, PageHead, Select, statusOf, Textarea, PersonLink, RecordInfo, PersonOrBot } from "@/components/ui";
 import { Editable, Submit } from "@/components/client";
 import { DealPeople } from "../people";
 
@@ -19,7 +19,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   return (
     <>
       <PageHead back={{ href: "/deals", label: "Deals" }} title={d.Name}
-        sub={<span>{d.Account && <Link href={`/brands/${d.Account.Id}`} className="text-ink-600 hover:underline">{d.Account.Name}</Link>}{d.Client__r && <> · for {clientLabel(user, d)}</>}{d.Sales_Rep__c && <> · rep {d.Sales_Rep__c}</>}</span>} />
+        sub={<span className="block">{d.Account && <Link href={`/brands/${d.Account.Id}`} className="text-ink-600 hover:underline">{d.Account.Name}</Link>}{d.Client__r && <> · for {clientLabel(user, d)}</>}{d.Sales_Rep__c && <> · rep <PersonLink name={d.Sales_Rep__c} /></>}<RecordInfo r={d} className="mt-1" /></span>} />
       <Notice text={sp.notice} ok={sp.ok} />
       <ol className="mb-6 flex overflow-x-auto rounded-lg bg-ash-100 p-0.5 text-xs">
         {STAGES.map((s, i) => (
@@ -61,7 +61,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
           <Card title="Activity" pad={false}>
             {tasks.length ? <ol className="divide-y divide-line">{tasks.map((t) => { const s = statusOf(t); return (
               <li key={t.Id} className="px-5 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-[450]">{t.Subject.replace(/^Note: /, "")}</span><Badge tone={s.tone}>{s.label}</Badge></div>
-                <div className="text-xs text-ash-500">{fmtDate(t.CreatedDate)}{t.Who ? ` · ${t.Who.Name}` : ""}</div>
+                <div className="text-xs text-ash-500">{fmtDate(t.CreatedDate)}{t.Added_By__c && <> · by <PersonOrBot name={t.Added_By__c} /></>}{t.Who ? ` · ${t.Who.Name}` : ""}</div>
                 {t.Description && <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-600">Show text</summary><pre className="mt-2 whitespace-pre-wrap rounded-lg bg-ash-100 p-3 font-sans text-ash-700">{t.Description}</pre></details>}</li>); })}</ol>
               : <div className="p-5"><Empty>No activity yet.</Empty></div>}
           </Card>

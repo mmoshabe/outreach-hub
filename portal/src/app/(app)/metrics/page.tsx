@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session";
 import { CATEGORIES, delta, fmtValue, METRICS, run, windowOf } from "@/lib/metrics";
 import { Spark } from "@/components/chart";
 import { Picker } from "@/components/picker";
+import { DataTable } from "@/components/data-table";
 import { bandCls, cx, Empty, PageHead } from "@/components/ui";
 
 export default async function MetricsCatalog({ searchParams }: { searchParams: Promise<{ cat?: string; q?: string }> }) {
@@ -28,30 +29,20 @@ export default async function MetricsCatalog({ searchParams }: { searchParams: P
         </label>
       </form>
       {list.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-line text-left text-ash-500 [&_th]:font-[450]">
-              <tr><th className="py-2 pr-4">Metric name</th><th className="py-2 pr-4">Category</th><th className="py-2 pr-4 text-right">Last 30 days</th><th className="py-2 pr-4">Change</th><th className="py-2">Trend</th></tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {list.map((m, i) => {
-                const r = results[i], d = delta(r.total, r.prevTotal, m.unit);
-                return (
-                  <tr key={m.key} className="group relative transition-colors hover:bg-ash-50">
-                    <td className="py-3 pr-4">
-                      <Link href={`/metrics/${m.key}`} className="font-[520] text-ash-900 after:absolute after:inset-0">{m.name}</Link>
-                      <div className="mt-0.5 line-clamp-2 max-w-xl text-ash-500">{m.description}</div>
-                    </td>
-                    <td className="py-3 pr-4"><span className="inline-flex h-6 items-center rounded-[6px] border border-line px-2 text-xs text-ash-600">{m.category}</span></td>
-                    <td className="py-3 pr-4 text-right text-base tabular-nums">{fmtValue(r.total, m.unit)}</td>
-                    <td className={cx("py-3 pr-4 text-xs font-[450] whitespace-nowrap", !d ? "text-ash-400" : d.up ? "text-[#386338]" : "text-[#bd1823]")}>{d ? `${d.up ? "↑" : "↓"} ${d.text}` : "–"}</td>
-                    <td className="py-3"><Spark values={r.series[0].values} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataTable label="Metrics" search={false}
+          columns={[{ label: "Metric name" }, { label: "Category", filter: true }, { label: "Last 30 days", align: "right" }, { label: "Change" }, { label: "Trend", sort: false }]}
+          rows={list.map((m, i) => {
+            const r = results[i], d = delta(r.total, r.prevTotal, m.unit);
+            const change = r.total != null && r.prevTotal ? (r.total - r.prevTotal) / Math.abs(r.prevTotal) : null;
+            return { id: m.key, href: `/metrics/${m.key}`, values: [m.name, m.category, r.total, change],
+              cells: [
+                <div key="n"><Link href={`/metrics/${m.key}`} className="font-[520] text-ash-900">{m.name}</Link><div className="mt-0.5 line-clamp-2 max-w-xl text-ash-500">{m.description}</div></div>,
+                <span key="c" className="inline-flex h-6 items-center rounded-[6px] border border-line px-2 text-xs text-ash-600">{m.category}</span>,
+                <span key="v" className="text-base">{fmtValue(r.total, m.unit)}</span>,
+                <span key="d" className={cx("text-xs font-[450] whitespace-nowrap", !d ? "text-ash-400" : d.up ? "text-[#386338]" : "text-[#bd1823]")}>{d ? `${d.up ? "↑" : "↓"} ${d.text}` : "–"}</span>,
+                <Spark key="t" values={r.series[0].values} />,
+              ] };
+          })} />
       ) : <Empty>No metric matches. <Link href="/metrics" className="text-ink-600 hover:underline">Show all</Link></Empty>}
     </>
   );

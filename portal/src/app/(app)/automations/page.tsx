@@ -1,8 +1,9 @@
 import { automationActivity } from "@/lib/data";
 import { optional } from "@/lib/config";
 import { requireUser } from "@/lib/session";
-import { runWorkflowAction } from "@/lib/actions";
-import { ago, Badge, Card, Hidden, Notice, PageHead } from "@/components/ui";
+import { runAutoStartAction, runWorkflowAction, saveAutoStartAction } from "@/lib/actions";
+import { AUTO_START_DEFAULTS } from "@/lib/settings";
+import { ago, Badge, Card, Hidden, inputCls, Notice, PageHead } from "@/components/ui";
 import { Submit } from "@/components/client";
 
 export default async function Automations({ searchParams }: { searchParams: Promise<{ notice?: string; ok?: string }> }) {
@@ -43,7 +44,36 @@ export default async function Automations({ searchParams }: { searchParams: Prom
           </Card>
         ))}
       </div>
+      <AutoStartCard cfg={{ ...AUTO_START_DEFAULTS, ...(a.settings.auto_start ?? {}) }} manager={user.role === "manager"} last={a.auto} />
       <p className="mt-6 text-xs text-ash-400">Behind the scenes: n8n runs these steps; Salesforce stores everything; Claude does the research, drafting and reading replies; Gmail holds the drafts.</p>
     </>
+  );
+}
+
+function AutoStartCard({ cfg, manager, last }: { cfg: { enabled: boolean; min_score: number; per_day: number }; manager: boolean; last: { CreatedDate?: string; Subject?: string } | null }) {
+  return (
+    <Card className="mt-6" title="Start outreach automatically" action={<Badge tone={cfg.enabled ? "green" : "grey"}>{cfg.enabled ? "On · every 5 minutes" : "Off"}</Badge>}>
+      <p className="text-sm text-ash-600">
+        When a brand&apos;s research has been approved, it scores {cfg.min_score} or more, has a decision-maker with an email, and no client is pitching it yet,
+        outreach starts by itself: for the eligible client whose rep has the fewest open deals, with the usual checks (partner clashes, one deal per brand and client,
+        an intro instead of a cold email when a colleague already knows the person). Drafts wait in the rep&apos;s mailbox; nothing is sent automatically. Each start is logged on the deal.
+      </p>
+      <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
+        <div><dt className="text-ash-500">Last automatic start</dt><dd className="truncate">{last?.CreatedDate ? `${ago(last.CreatedDate)} · ${last.Subject?.replace(/^Outreach started automatically /, "")}` : "never"}</dd></div>
+        <div><dt className="text-ash-500">AI cost</dt><dd>Drafting only: about $0.005 per draft</dd></div>
+      </dl>
+      {manager ? (
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <form action={saveAutoStartAction} className="flex flex-wrap items-end gap-3">
+            <Hidden values={{ from: "/automations" }} />
+            <label className="flex h-8 items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" defaultChecked={cfg.enabled} className="size-4 accent-ink-600" />Switched on</label>
+            <label className="text-sm"><span className="mb-1 block text-ash-500">Minimum score</span><input name="min_score" type="number" min={1} max={50} defaultValue={cfg.min_score} className={`${inputCls} w-24`} /></label>
+            <label className="text-sm"><span className="mb-1 block text-ash-500">At most per day</span><input name="per_day" type="number" min={1} max={20} defaultValue={cfg.per_day} className={`${inputCls} w-24`} /></label>
+            <Submit pendingText="Saving…">Save</Submit>
+          </form>
+          <form action={runAutoStartAction}><Hidden values={{ from: "/automations" }} /><Submit variant="secondary" pendingText="Checking…">Check now</Submit></form>
+        </div>
+      ) : <p className="mt-4 text-xs text-ash-500">A manager switches this on or off.</p>}
+    </Card>
   );
 }

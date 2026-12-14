@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { inbox, listProposals, PROPOSAL, type Task } from "@/lib/data";
 import { listMembers, requireUser } from "@/lib/session";
 import * as A from "@/lib/actions";
-import { Badge, Card, Empty, fmtDate, gmailLink, Hidden, Notice, PageHead, Select, signalShort, statusOf, Tabs } from "@/components/ui";
+import { Badge, Card, Empty, fmtDate, gmailLink, Hidden, Notice, PageHead, Select, signalShort, statusOf, Tabs, PersonLink } from "@/components/ui";
 import { Submit } from "@/components/client";
 
 const OUTCOMES = ["Interested", "Not now", "Declined", "Out of office", "Other"];
@@ -56,7 +56,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
             <div className="min-w-0 max-w-2xl">
               <div className="font-[450] text-ash-900"><Badge tone="violet">From Claude</Badge> <span className="ml-1">{t.Subject.replace(PROPOSAL, "").replace(/^./, (c) => c.toUpperCase())}</span></div>
               <p className="mt-1 text-sm text-ash-600">{p!.why}</p>
-              <div className="mt-1 text-xs text-ash-400">Asked by {USERS.find((u) => u.id === p!.by)?.name ?? p!.by} · {fmtDate(t.CreatedDate)}{t.Account ? <> · <Link href={`/brands/${t.Account.Id}`} className="hover:text-ink-700">{t.Account.Name}</Link></> : null}</div>
+              <div className="mt-1 text-xs text-ash-400">Asked by <PersonLink name={USERS.find((u) => u.id === p!.by)?.name}>{USERS.find((u) => u.id === p!.by)?.name ?? p!.by}</PersonLink> · {fmtDate(t.CreatedDate)}{t.Account ? <> · <Link href={`/brands/${t.Account.Id}`} className="hover:text-ink-700">{t.Account.Name}</Link></> : null}</div>
             </div>
             <div className="flex gap-2">
               <form action={A.decideProposalAction}><Hidden values={{ id: t.Id, decision: "approve", from }} /><Submit pendingText="Approving…">Approve</Submit></form>

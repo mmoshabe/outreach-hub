@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { listClients, listDeals, OPEN_STAGES } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Badge, LinkButton, Notice, PageHead } from "@/components/ui";
+import { Badge, LinkButton, Notice, PageHead, fmtDate } from "@/components/ui";
 
 export default async function Clients({ searchParams }: { searchParams: Promise<{ notice?: string; ok?: string }> }) {
   const user = await requireUser();
@@ -22,7 +22,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                 <div className="flex gap-1">{c.Confidential__c && <Badge tone="amber">Confidential</Badge>}{!c.Active__c && <Badge tone="grey">Inactive</Badge>}</div></div>
               <div className="mt-1 text-sm text-ash-500">{[c.Sport__c, c.Region__c].filter(Boolean).join(" · ") || "–"}</div>
               <p className="mt-3 line-clamp-3 text-sm text-ash-600">{c.Pitch__c}</p>
-              <div className="mt-4 flex flex-wrap gap-3 text-xs text-ash-500"><span>Rep: <span className="font-[450] text-ash-700">{c.Sales_Rep__c ?? "–"}</span></span><span>{open.length} open deal{open.length === 1 ? "" : "s"}</span></div>
+              <div className="mt-4 flex flex-wrap gap-3 text-xs text-ash-500"><span>Rep: <span className="font-[450] text-ash-700">{c.Sales_Rep__c ?? "–"}</span></span><span>{open.length} open deal{open.length === 1 ? "" : "s"}</span><span>Added {fmtDate(c.CreatedDate)}{c.Added_By__c ? ` by ${c.Added_By__c}` : ""}</span></div>
             </Link>);
         })}
         {!clients.length && <p className="text-sm text-ash-500">No clients yet.</p>}

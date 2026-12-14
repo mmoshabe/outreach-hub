@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { loadSettings } from "@/lib/settings";
-import { saveTargetsAction } from "@/lib/actions";
+import { saveSlaAction, saveTargetsAction } from "@/lib/actions";
+import { emptySla, slaRate, slaReport } from "@/lib/sla";
+import { DataTable } from "@/components/data-table";
 import { fmtValue, METRICS, monthElapsed, monthWindow, run } from "@/lib/metrics";
 import { Submit } from "@/components/client";
 import { Gauge, Progress } from "@/components/gauge";
-import { Empty, Hidden, inputCls, Notice, PageHead } from "@/components/ui";
+import { Badge, Empty, Hidden, inputCls, Notice, PageHead, PersonLink } from "@/components/ui";
+import { listReps } from "@/lib/session";
 
 export default async function Targets({ searchParams }: { searchParams: Promise<{ notice?: string; ok?: string }> }) {
   const user = await requireUser();
@@ -14,7 +17,9 @@ export default async function Targets({ searchParams }: { searchParams: Promise<
   const targets = settings.targets ?? {};
   const month = monthWindow(0);
   const elapsed = monthElapsed();
-  const rows = await Promise.all(METRICS.map(async (m) => ({ m, now: (await run(user, { metric: m, win: month })).total })));
+  const [rows, sla, reps] = await Promise.all([Promise.all(METRICS.map(async (m) => ({ m, now: (await run(user, { metric: m, win: month })).total }))), slaReport(), listReps()]);
+  const pc = (v: number | null) => (v == null ? null : Math.round(v * 100));
+  const tone = (v: number | null) => (v == null ? "grey" : v >= 90 ? "green" : v >= 70 ? "amber" : "red") as "grey" | "green" | "amber" | "red";
   const manager = user.role === "manager";
   const set = rows.filter((r) => targets[r.m.key]);
 
@@ -63,6 +68,27 @@ export default async function Targets({ searchParams }: { searchParams: Promise<
         </table>
         {manager && <div className="mt-4 flex items-center gap-3"><Submit>Save targets</Submit><span className="text-sm text-ash-500">Leave a box empty for no target. Saved to the team&apos;s settings in Salesforce.</span></div>}
       </form>
+
+      <section id="sla" className="mt-10 scroll-mt-6">
+        <h2 className="text-lg font-[520]">Service levels (SLA)</h2>
+        <p className="mb-4 mt-1 text-sm text-ash-500">How fast the team acts on what the automations hand them, per rep, over the last 90 days. A reply is on time when its follow-up task is done within the limit; a draft is on time when it is sent within the limit. Click a rep for the details.</p>
+        <DataTable label="Service levels by rep" search={false} initialSort={{ col: 1, dir: "asc" }}
+          columns={[{ label: "Rep" }, { label: `Replies followed up ≤ ${sla.cfg.reply_hours} h`, align: "right" }, { label: "Late replies", align: "right" }, { label: `Drafts sent ≤ ${sla.cfg.draft_days} days`, align: "right" }, { label: "Late drafts", align: "right" }, { label: "Overdue tasks", align: "right" }]}
+          rows={reps.map((rep) => {
+            const x = sla.byRep.get(rep) ?? emptySla(), r = pc(slaRate(x.replies)), d = pc(slaRate(x.drafts));
+            return { id: rep, href: `/people/${encodeURIComponent(rep)}`, values: [rep, r, x.replies.late, d, x.drafts.late, x.overdue.length],
+              cells: [<PersonLink key="n" name={rep} className="font-[450]" />, <Badge key="r" tone={tone(r)}>{r == null ? "No data" : `${r}%`}</Badge>, x.replies.late,
+                <Badge key="d" tone={tone(d)}>{d == null ? "No data" : `${d}%`}</Badge>, x.drafts.late, x.overdue.length ? <Badge key="o" tone="red">{x.overdue.length}</Badge> : 0] };
+          })} />
+        {manager && (
+          <form action={saveSlaAction} className="mt-4 flex flex-wrap items-end gap-3">
+            <Hidden values={{ from: "/targets#sla" }} />
+            <label className="text-sm"><span className="mb-1 block text-ash-600">Follow up on a reply within (hours)</span><input name="reply_hours" type="number" min={1} max={168} defaultValue={sla.cfg.reply_hours} className={`${inputCls} w-28`} /></label>
+            <label className="text-sm"><span className="mb-1 block text-ash-600">Send a draft within (days)</span><input name="draft_days" type="number" min={1} max={30} defaultValue={sla.cfg.draft_days} className={`${inputCls} w-28`} /></label>
+            <Submit>Save service levels</Submit>
+          </form>
+        )}
+      </section>
     </>
   );
 }

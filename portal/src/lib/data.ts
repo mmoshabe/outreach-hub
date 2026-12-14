@@ -1,7 +1,7 @@
 import "server-only";
 import { composite, isId, query, sf, soqlString as q } from "./salesforce";
 import { CLAIM_DAYS, conflictFor, emailDomain, formatSignals, isDecisionMaker, normDomain, parseSignals, score, type Signal } from "./rules";
-import { loadSettings, type Settings } from "./settings";
+import { AUTO_START_DEFAULTS, loadSettings, type Settings } from "./settings";
 import { listUsers, type User } from "./session";
 import { startWorkflow } from "./n8n";
 import { optional } from "./config";
@@ -14,7 +14,10 @@ const STOPPED = "Duplicate approach stopped";
 const NOTE = "Note: ";
 const today = () => new Date().toISOString().slice(0, 10);
 
-export type Brand = {
+/** Who added / last changed a record and when. Dates are Salesforce's own; names are stamped by the portal and the
+ *  automations (Salesforce itself only knows the one integration user). Missing names = before tracking began. */
+export type Audit = { CreatedDate?: string; LastModifiedDate?: string; Added_By__c?: string | null; Changed_By__c?: string | null };
+export type Brand = Audit & {
   Id: string; Name: string; Website: string | null; Website_Domain__c: string | null; Industry: string | null;
   Description: string | null; BillingCity: string | null; BillingCountry: string | null; NumberOfEmployees: number | null;
   Prospect_Score__c: number | null; Prospect_Signals__c: string | null; Prospect_Conflict__c: string | null;
@@ -22,12 +25,12 @@ export type Brand = {
   Sales_Rep__c: string | null; Claimed_On__c: string | null; Last_Outreach__c: string | null; CreatedDate: string;
   Contacts?: { totalSize: number; records: Contact[] } | null;
 };
-export type Contact = {
+export type Contact = Audit & {
   Id: string; FirstName: string | null; LastName: string; Name: string; Title: string | null; Email: string | null;
   Phone: string | null; MobilePhone: string | null; Description: string | null; AccountId: string | null;
   Account?: { Id: string; Name: string; Sales_Rep__c: string | null } | null; CreatedDate?: string;
 };
-export type Deal = {
+export type Deal = Audit & {
   Id: string; Name: string; StageName: string; Amount: number | null; CloseDate: string; NextStep: string | null;
   Description: string | null; Partnership_Tier__c: string | null; Draft_Status__c: string | null; Probability: number | null;
   AccountId: string; Account?: { Id: string; Name: string; Sales_Rep__c: string | null } | null; LastModifiedDate: string;
@@ -35,7 +38,7 @@ export type Deal = {
   Sales_Rep__c: string | null; Started_On__c: string | null; CreatedDate?: string;
   OpportunityContactRoles?: { records: { Id: string; ContactId: string; Role: string | null; Contact: { Name: string; Title: string | null } }[] } | null;
 };
-export type Task = {
+export type Task = Audit & {
   Id: string; Subject: string; Status: string; Priority: string; CreatedDate: string; ActivityDate: string | null;
   Description: string | null; Outreach_Status__c: string | null; Reply_Outcome__c: string | null; Lead_Angle__c: string | null;
   Gmail_Thread_Id__c: string | null; WhoId: string | null; WhatId: string | null; LastModifiedDate: string;
@@ -45,20 +48,20 @@ export type Task = {
 
 const BRAND = "Id, Name, Website, Website_Domain__c, Industry, Description, BillingCity, BillingCountry, NumberOfEmployees, " +
   "Prospect_Score__c, Prospect_Signals__c, Prospect_Conflict__c, Research_Status__c, Reviewed_By__c, Last_Researched__c, " +
-  "Sales_Rep__c, Claimed_On__c, Last_Outreach__c, CreatedDate";
-const CONTACT = "Id, FirstName, LastName, Name, Title, Email, Phone, MobilePhone, Description, AccountId, Account.Id, Account.Name, Account.Sales_Rep__c, CreatedDate";
+  "Sales_Rep__c, Claimed_On__c, Last_Outreach__c, CreatedDate, LastModifiedDate, Added_By__c, Changed_By__c";
+const CONTACT = "Id, FirstName, LastName, Name, Title, Email, Phone, MobilePhone, Description, AccountId, Account.Id, Account.Name, Account.Sales_Rep__c, CreatedDate, LastModifiedDate, Added_By__c, Changed_By__c";
 const DEAL = "Id, Name, StageName, Amount, CloseDate, NextStep, Description, Partnership_Tier__c, Draft_Status__c, Probability, " +
   "AccountId, Account.Id, Account.Name, Account.Sales_Rep__c, LastModifiedDate, CreatedDate, Client__c, Client__r.Name, Client__r.Confidential__c, " +
-  "Client__r.Sales_Rep__c, Sales_Rep__c, Started_On__c";
-const CLIENT = "Id, Name, Sport__c, Region__c, Pitch__c, Ask__c, Partner_Categories__c, Confidential__c, Sales_Rep__c, Active__c, CreatedDate";
+  "Client__r.Sales_Rep__c, Sales_Rep__c, Started_On__c, Added_By__c, Changed_By__c";
+const CLIENT = "Id, Name, Sport__c, Region__c, Pitch__c, Ask__c, Partner_Categories__c, Confidential__c, Sales_Rep__c, Active__c, CreatedDate, LastModifiedDate, Added_By__c, Changed_By__c";
 const INSIGHT = "Id, Name, Account__c, Account__r.Name, Contact__c, Contact__r.Name, Contact__r.Title, Client__c, Client__r.Name, " +
-  "Client__r.Confidential__c, Client__r.Sales_Rep__c, Kind__c, Regions__c, Sports__c, Timing__c, Summary__c, Quote__c, Captured_On__c, CreatedDate";
+  "Client__r.Confidential__c, Client__r.Sales_Rep__c, Kind__c, Regions__c, Sports__c, Timing__c, Summary__c, Quote__c, Captured_On__c, CreatedDate, LastModifiedDate, Added_By__c, Changed_By__c";
 
-export type Client = {
+export type Client = Audit & {
   Id: string; Name: string; Sport__c: string | null; Region__c: string | null; Pitch__c: string | null; Ask__c: string | null;
   Partner_Categories__c: string | null; Confidential__c: boolean; Sales_Rep__c: string | null; Active__c: boolean; CreatedDate: string;
 };
-export type Insight = {
+export type Insight = Audit & {
   Id: string; Name: string; Account__c: string; Account__r: { Name: string } | null; Contact__c: string | null;
   Contact__r: { Name: string; Title: string | null } | null; Client__c: string | null;
   Client__r: { Name: string; Confidential__c: boolean; Sales_Rep__c: string | null } | null; Kind__c: string | null;
@@ -75,7 +78,7 @@ export const clientLabel = (user: User, d: { Client__r: Deal["Client__r"]; Sales
 /** Tasks, deals and contacts on the user's deals (ownership is per brand x client). */
 const myDeals = (rep: string) => `(SELECT Id FROM Opportunity WHERE Sales_Rep__c = ${q(rep)})`;
 const TASK = "Id, Subject, Status, Priority, CreatedDate, ActivityDate, Description, Outreach_Status__c, Reply_Outcome__c, " +
-  "Lead_Angle__c, Gmail_Thread_Id__c, WhoId, WhatId, LastModifiedDate, Who.Name, What.Name, What.Type, Account.Id, Account.Name, Account.Sales_Rep__c";
+  "Lead_Angle__c, Gmail_Thread_Id__c, WhoId, WhatId, LastModifiedDate, Added_By__c, Changed_By__c, Who.Name, What.Name, What.Type, Account.Id, Account.Name, Account.Sales_Rep__c";
 
 /* ------------------------------------------------------------------ brands */
 
@@ -194,7 +197,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
  * Start outreach to a brand for one client. Ownership is per brand x client: two reps can approach one brand for
  * different clients, and the drafting workflow stops a cold email to anyone already in conversation with the agency.
  */
-export async function startOutreach(user: User, brandId: string, clientId: string, repOverride?: string): Promise<Result> {
+export async function startOutreach(user: User, brandId: string, clientId: string, repOverride?: string, auto = false): Promise<Result> {
   const rep = repOverride && user.role === "manager" ? repOverride : user.rep;
   if (!rep) return { ok: false, message: "Pick the rep who will run this outreach." };
   const [[b], [c]] = await Promise.all([
@@ -218,7 +221,8 @@ export async function startOutreach(user: User, brandId: string, clientId: strin
   if (existing?.Sales_Rep__c === rep) return { ok: false, message: `${b.Name} for ${c.Name} is already ${rep === user.rep ? "yours" : rep + "'s"}.` };
   const [rt] = await query<{ Id: string }>("SELECT Id FROM RecordType WHERE SobjectType = 'Opportunity' AND DeveloperName = 'Sponsorship'");
   await composite([
-    { method: "PATCH", url: `/sobjects/Account/${b.Id}`, referenceId: "acc", body: { Research_Status__c: "Approved", Reviewed_By__c: user.name } },
+    // Starting outreach by hand counts as approving the research; the automatic start only runs on approved research.
+    ...(auto ? [] : [{ method: "PATCH", url: `/sobjects/Account/${b.Id}`, referenceId: "acc", body: { Research_Status__c: "Approved", Reviewed_By__c: user.name } }]),
     existing
       ? { method: "PATCH", url: `/sobjects/Opportunity/${existing.Id}`, referenceId: "deal", body: { Sales_Rep__c: rep, Started_On__c: today(), Client__c: c.Id, Draft_Status__c: "Requested" } }
       : { method: "POST", url: "/sobjects/Opportunity", referenceId: "deal", body: {
@@ -468,7 +472,7 @@ export async function runImport(rows: ImportRow[], user: User) {
     const res: { success: boolean; errors: { message: string }[] }[] = await sf("PATCH", "/composite/sobjects/Contact/Email_Key__c", {
       allOrNone: false, records: todo.slice(i, i + 200).map((r) => ({ attributes: { type: "Contact" }, Email_Key__c: r.email, Email: r.email,
         FirstName: r.first || null, LastName: r.last, Title: r.title || null, Phone: r.phone || null, AccountId: r.brandId,
-        Description: `Imported by ${user.name} in the outreach portal.` })) });
+        Description: `Imported by ${user.name} in the outreach portal.`, ...(r.status === "update" ? {} : { Added_By__c: user.name }) })) });
     res.forEach((x, j) => (x.success ? saved++ : errors.push(`${todo[i + j].email}: ${x.errors.map((e) => e.message).join(" ")}`)));
   }
   return { saved, errors };
@@ -633,15 +637,16 @@ export async function team() {
 
 export async function automationActivity() {
   const latest = async (soql: string) => (await query<{ CreatedDate?: string; LastModifiedDate?: string; Name?: string; Subject?: string }>(soql))[0] ?? null;
-  const [brand, research, contact, draft, reply, settings] = await Promise.all([
+  const [brand, research, auto, contact, draft, reply, settings] = await Promise.all([
     latest("SELECT Name, CreatedDate FROM Account WHERE Prospect_Score__c != null ORDER BY CreatedDate DESC LIMIT 1"),
     latest("SELECT Subject, CreatedDate FROM Task WHERE Subject LIKE 'Research refreshed%' ORDER BY CreatedDate DESC LIMIT 1"),
+    latest("SELECT Subject, CreatedDate FROM Task WHERE Subject LIKE 'Outreach started automatically%' ORDER BY CreatedDate DESC LIMIT 1"),
     latest("SELECT Name, CreatedDate FROM Contact WHERE Email_Key__c != null ORDER BY CreatedDate DESC LIMIT 1"),
     latest("SELECT Subject, CreatedDate FROM Task WHERE Outreach_Status__c != null ORDER BY CreatedDate DESC LIMIT 1"),
     latest("SELECT Subject, LastModifiedDate FROM Task WHERE Outreach_Status__c IN ('Sent','Replied') ORDER BY LastModifiedDate DESC LIMIT 1"),
     loadSettings(),
   ]);
-  return { brand, research, contact, draft, reply, settings };
+  return { brand, research, auto, contact, draft, reply, settings };
 }
 
 export { CLAIM_DAYS };
@@ -742,4 +747,73 @@ export async function requestResearch(user: User, brandId: string): Promise<Resu
     throw e;
   }
   return { ok: true, message: `Researching ${b.Name} again. New facts, sources and the score appear here in a minute or two.` };
+}
+
+/* ---------------------------------------------------------------- start outreach automatically */
+
+const AUTO_LOG = "Outreach started automatically";
+const AUTO_USER: User = { id: "auto-start", name: "Auto-start", role: "manager" };
+
+/** For brands a person has approved, that score high enough, have a decision-maker with an email and no deal yet:
+ *  start outreach for the eligible client whose rep has the fewest open deals. Drafts still wait in Gmail for the rep. */
+export async function autoStartOutreach(opts: { force?: boolean } = {}): Promise<{ started: string[]; skipped: string; enabled: boolean }> {
+  const settings = await loadSettings();
+  const cfg = { ...AUTO_START_DEFAULTS, ...(settings.auto_start ?? {}) };
+  if (!cfg.enabled && !opts.force) return { started: [], skipped: "Switched off.", enabled: false };
+  const [[{ expr0: doneToday }], brands, clients, deals, reps] = await Promise.all([
+    query<{ expr0: number }>(`SELECT COUNT(Id) FROM Task WHERE CreatedDate = TODAY AND Subject LIKE '${AUTO_LOG}%'`),
+    query<Brand & { Contacts: { records: { Title: string | null; Email: string | null }[] } | null }>(
+      `SELECT ${BRAND}, (SELECT Title, Email FROM Contacts WHERE Email != null) FROM Account WHERE Research_Status__c = 'Approved' ` +
+      `AND Prospect_Score__c >= ${Number(cfg.min_score) || 0} AND Prospect_Conflict__c = null AND Id NOT IN (SELECT AccountId FROM Opportunity WHERE Client__c != null) ` +
+      `ORDER BY Prospect_Score__c DESC LIMIT 50`),
+    query<Client>(`SELECT ${CLIENT} FROM Client__c WHERE Active__c = true AND Sales_Rep__c != null`),
+    query<{ Sales_Rep__c: string | null; StageName: string }>("SELECT Sales_Rep__c, StageName FROM Opportunity WHERE Sales_Rep__c != null LIMIT 5000"),
+    listUsers().then((us) => new Set(us.filter((u) => u.rep).map((u) => u.rep!))),
+  ]);
+  let room = Math.max(0, cfg.per_day - doneToday);
+  if (!room) return { started: [], skipped: `Today's limit of ${cfg.per_day} is used.`, enabled: cfg.enabled };
+  const load = new Map<string, number>();
+  for (const d of deals) if (OPEN_STAGES.includes(d.StageName)) load.set(d.Sales_Rep__c!, (load.get(d.Sales_Rep__c!) ?? 0) + 1);
+  const started: string[] = [];
+  for (const b of brands) {
+    if (!room) break;
+    if (!(b.Contacts?.records ?? []).some((c) => isDecisionMaker(c.Title, settings.decision_maker_titles))) continue; // nobody to write to yet
+    const options = clients.filter((c) => reps.has(c.Sales_Rep__c!) && !clientConflict(b.Industry, c))
+      .sort((x, y) => (load.get(x.Sales_Rep__c!) ?? 0) - (load.get(y.Sales_Rep__c!) ?? 0) || x.Name.localeCompare(y.Name));
+    const c = options[0];
+    if (!c) continue;
+    const r = await startOutreach(AUTO_USER, b.Id, c.Id, c.Sales_Rep__c!, true);
+    if (!r.ok) continue;
+    const [deal] = await query<{ Id: string }>(`SELECT Id FROM Opportunity WHERE AccountId = ${q(b.Id)} AND Client__c = ${q(c.Id)} ORDER BY CreatedDate DESC LIMIT 1`);
+    await sf("POST", "/sobjects/Task", {
+      WhatId: deal?.Id ?? b.Id, Subject: `${AUTO_LOG} for ${c.Name}`.slice(0, 255), Status: "Completed", Priority: "Normal", ActivityDate: today(),
+      Description: `${b.Name} scored ${b.Prospect_Score__c} (at least ${cfg.min_score}), its research was approved by ${b.Reviewed_By__c ?? "a reviewer"}, ` +
+        `and nobody had approached it. ${c.Sales_Rep__c} runs it for ${c.Name}, the eligible client whose rep had the fewest open deals. Drafts go to ${c.Sales_Rep__c}'s mailbox; nothing is sent automatically.`,
+    });
+    load.set(c.Sales_Rep__c!, (load.get(c.Sales_Rep__c!) ?? 0) + 1);
+    started.push(`${b.Name} for ${c.Name} (${c.Sales_Rep__c})`);
+    room--;
+  }
+  return { started, skipped: started.length ? "" : "No approved brand qualifies right now.", enabled: cfg.enabled };
+}
+
+/* ---------------------------------------------------------------- a person's page */
+
+export type PersonTask = Task & { deal?: Deal; masked?: boolean };
+
+/** Everything about one rep: their deals, the activity on them and the clients they run. Confidential clients the
+ *  viewer may not see are masked the same way as everywhere else. */
+export async function personData(user: User, rep: string) {
+  const [deals, tasks, clients] = await Promise.all([
+    query<Deal>(`SELECT ${DEAL} FROM Opportunity WHERE Sales_Rep__c = ${q(rep)} AND Client__c != null ORDER BY Started_On__c DESC NULLS LAST LIMIT 500`),
+    query<Task>(`SELECT ${TASK} FROM Task WHERE WhatId IN ${myDeals(rep)} ORDER BY CreatedDate DESC LIMIT 400`),
+    query<Client>(`SELECT ${CLIENT} FROM Client__c WHERE Sales_Rep__c = ${q(rep)} ORDER BY Name`),
+  ]);
+  const dealOf = new Map(deals.map((d) => [d.Id, d]));
+  const shown: PersonTask[] = tasks.map((t) => {
+    const d = t.WhatId ? dealOf.get(t.WhatId) : undefined;
+    return !d || canSee(user, d.Client__r, d.Sales_Rep__c) ? { ...t, deal: d }
+      : { ...t, deal: d, masked: true, Subject: `Outreach to ${d.Account?.Name ?? "a brand"} for a confidential client`, Description: null };
+  });
+  return { deals, tasks: shown, clients: clients.filter((c) => canSee(user, c)) };
 }

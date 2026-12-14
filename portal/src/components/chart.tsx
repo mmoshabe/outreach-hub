@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "motion/react";
 
 // A small SVG chart in the style of Steep's metric charts: smooth lines with hollow points, a faint area
 // under the first series, dashed gridlines, value chips, and a hover crosshair with a tooltip. No dependencies.
@@ -37,8 +38,10 @@ function smooth(pts: [number, number][]) {
   return d;
 }
 
-export function Chart({ labels, series, unit = "count", type = "line", height = 260, valueLabels = false, highlight, axis = true }:
-  { labels: string[]; series: ChartSeries[]; unit?: Unit; type?: "line" | "bar"; height?: number; valueLabels?: boolean; highlight?: number; axis?: boolean }) {
+export function Chart({ labels, series, unit = "count", type = "line", height = 260, valueLabels = false, highlight, axis = true, legend = false }:
+  { labels: string[]; series: ChartSeries[]; unit?: Unit; type?: "line" | "bar"; height?: number; valueLabels?: boolean; highlight?: number; axis?: boolean;
+    /** Show a legend whose items switch each series on and off. */ legend?: boolean }) {
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(640);
   const [hover, setHover] = useState<number | null>(null);
@@ -48,7 +51,9 @@ export function Chart({ labels, series, unit = "count", type = "line", height = 
     ro.observe(el); return () => ro.disconnect();
   }, []);
 
-  const S = series.map((s, i) => ({ ...s, color: s.color ?? PALETTE[i % PALETTE.length] }));
+  const all = series.map((s, i) => ({ ...s, color: s.color ?? PALETTE[i % PALETTE.length] }));
+  const S = all.filter((s) => !hidden.has(s.name));
+  const toggle = (name: string) => setHidden((h) => { const n = new Set(h); if (n.has(name)) n.delete(name); else if (n.size < all.length - 1) n.add(name); return n; });
   const max = niceMax(Math.max(0, ...S.flatMap((s) => s.values.map((v) => v ?? 0))), unit);
   const L = axis ? 40 : 8, R = axis ? 12 : 8, T = valueLabels ? 26 : 12, B = 26;
   const iw = w - L - R, ih = height - T - B, n = labels.length;
@@ -74,6 +79,19 @@ export function Chart({ labels, series, unit = "count", type = "line", height = 
 
   return (
     <div ref={box} className="relative w-full select-none">
+      {legend && all.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1 text-sm">
+          {all.map((s) => {
+            const off = hidden.has(s.name);
+            return (
+              <button key={s.name} type="button" onClick={() => toggle(s.name)} aria-pressed={!off} title={off ? `Show ${s.name}` : `Hide ${s.name}`}
+                className={`flex items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover:bg-fill ${off ? "text-ash-400 line-through" : "text-ash-600"}`}>
+                <span className="size-2 rounded-full transition-opacity" style={{ background: s.color, opacity: off ? 0.3 : 1 }} />{s.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <svg width={w} height={height} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img" aria-label={`${S.map((s) => s.name).join(", ")} chart`} className="block overflow-visible">
         <defs>{S.map((s, i) => <linearGradient key={i} id={`g${i}-${s.color.slice(1)}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={s.color} stopOpacity="0.14" /><stop offset="1" stopColor={s.color} stopOpacity="0" /></linearGradient>)}</defs>
         {ticks.map((t) => (!axis && t > 0) ? null : (
@@ -88,11 +106,13 @@ export function Chart({ labels, series, unit = "count", type = "line", height = 
             : <text key={i} x={x(i)} y={height - 8} textAnchor="middle" className="fill-ash-500 text-[11px]">{l}</text>))}
 
         {type === "bar" ? S.map((s, si) => s.values.map((v, i) => v == null || v === 0 ? null : (
-          <rect key={`${si}-${i}`} x={x(i) - (S.length * (barW + 2)) / 2 + si * (barW + 2) + 1} y={y(v)} width={barW} height={Math.max(1, T + ih - y(v))} rx={Math.min(3, barW / 2)} fill={highlight != null && highlight !== i ? "#bdd5fa" : s.color} opacity={hover == null || hover === i ? 1 : 0.6} />
+          <motion.rect key={`${s.name}-${i}`} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.4, ease: "easeOut", delay: Math.min(i * 0.015, 0.3) }}
+            style={{ transformOrigin: `0px ${T + ih}px`, transformBox: "view-box" }} x={x(i) - (S.length * (barW + 2)) / 2 + si * (barW + 2) + 1} y={y(v)} width={barW} height={Math.max(1, T + ih - y(v))} rx={Math.min(3, barW / 2)} fill={highlight != null && highlight !== i ? "#bdd5fa" : s.color} opacity={hover == null || hover === i ? 1 : 0.6} />
         ))) : paths.map((p, si) => (
           <g key={si}>
             {si === 0 && !S[si].dashed && p.area && <path d={p.area} fill={`url(#g${si}-${S[si].color.slice(1)})`} />}
-            <path d={p.line} fill="none" stroke={S[si].color} strokeWidth={1.6} strokeDasharray={S[si].dashed ? "4 4" : undefined} strokeLinecap="round" />
+            <motion.path key={`${S[si].name}-${n}`} d={p.line} fill="none" stroke={S[si].color} strokeWidth={1.6} strokeDasharray={S[si].dashed ? "4 4" : undefined} strokeLinecap="round"
+              initial={S[si].dashed ? { opacity: 0 } : { pathLength: 0, opacity: 0.4 }} animate={S[si].dashed ? { opacity: 1 } : { pathLength: 1, opacity: 1 }} transition={{ duration: 0.6, ease: "easeOut" }} />
             {showDots && p.pts.map(([px, py], i) => <circle key={i} cx={px} cy={py} r={i === p.pts.length - 1 ? 3.2 : 2.8} fill={i === p.pts.length - 1 ? S[si].color : "white"} stroke={S[si].color} strokeWidth={1.3} />)}
           </g>
         ))}

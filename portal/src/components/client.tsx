@@ -1,4 +1,5 @@
 "use client";
+import { LinkPending, Spinner } from "./motion";
 import { useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
@@ -7,7 +8,7 @@ import { btnCls, cx, inputCls } from "./ui";
 
 export function Submit({ children, variant = "primary", size = "md", pendingText = "Saving…", className }: { children: ReactNode; variant?: "primary" | "secondary" | "danger" | "ghost"; size?: "sm" | "md"; pendingText?: string; className?: string }) {
   const { pending } = useFormStatus();
-  return <button type="submit" disabled={pending} className={cx(btnCls(variant, size), className)}>{pending ? pendingText : children}</button>;
+  return <button type="submit" disabled={pending} aria-busy={pending} className={cx(btnCls(variant, size), className)}>{pending ? <><Spinner size={size === "sm" ? 11 : 13} />{pendingText}</> : children}</button>;
 }
 
 /** A delete (or other irreversible) button that asks for a second click in the page, without a browser dialog. */
@@ -95,5 +96,5 @@ export function SignalDefEditor({ initial }: { initial: SignalDefRow[] }) {
 export function NavLink({ href, children, exact = false }: { href: string; children: ReactNode; exact?: boolean }) {
   const path = usePathname();
   const active = exact ? path === href : path === href || path.startsWith(`${href}/`);
-  return <Link href={href} aria-current={active ? "page" : undefined} className={cx("flex h-8 items-center gap-2.5 rounded-md px-2 text-sm transition-colors [&>svg]:size-4 [&>svg]:shrink-0", active ? "bg-fill font-[450] text-ash-900 [&>svg]:text-ash-900" : "text-ash-800 hover:bg-[#00000005] [&>svg]:text-ash-500")}>{children}</Link>;
+  return <Link href={href} aria-current={active ? "page" : undefined} className={cx("flex h-8 items-center gap-2.5 rounded-md px-2 text-sm transition-colors [&>svg]:size-4 [&>svg]:shrink-0", active ? "bg-fill font-[450] text-ash-900 [&>svg]:text-ash-900" : "text-ash-800 hover:bg-[#00000005] [&>svg]:text-ash-500")}>{children}<LinkPending /></Link>;
 }

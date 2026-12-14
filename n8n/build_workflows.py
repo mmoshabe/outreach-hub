@@ -36,6 +36,7 @@ E = {**env_file(), **os.environ}
 INSTANCE = E.get("SF_INSTANCE_URL", "https://YOUR-DOMAIN.my.salesforce.com").rstrip("/")
 API = f"{INSTANCE}/services/data/v64.0"
 SHEET = E.get("INBOX_SHEET_ID", "")
+PORTAL = E.get("PORTAL_URL", "https://outreach-hub-portal.vercel.app").rstrip("/")
 
 CFG = {
     "property": {
@@ -132,6 +133,18 @@ def sf(wf, name, method, path, pos, body=None, query=None, **extra):
         p.update(sendBody=True, specifyBody="json", jsonBody=body)
     return node(wf, name, "n8n-nodes-base.httpRequest", 4.2, p, pos, credentials=CRED["sf"],
                 retryOnFail=True, maxTries=2, waitBetweenTries=3000, **extra)
+
+
+
+def stamped(js, who):
+    """Wrap a Code node that returns items with a Salesforce composite `body`, so every record it creates or changes
+    says which automation did it (Added_By__c / Changed_By__c; the portal does the same for people)."""
+    return ("const __who = " + json.dumps(who) + ";\n"
+            "const __stamp = (b) => !b || !Array.isArray(b.compositeRequest) ? b : { ...b, compositeRequest: b.compositeRequest.map(q =>\n"
+            "  (q.method !== 'POST' && q.method !== 'PATCH') || !q.body || /OpportunityContactRole/.test(q.url) ? q\n"
+            "  : { ...q, body: { ...(q.method === 'POST' ? { Added_By__c: __who } : {}), Changed_By__c: __who, ...q.body } }) };\n"
+            "const __run = () => {\n" + js + "\n};\n"
+            "return __run().map(it => ({ ...it, json: { ...it.json, body: __stamp(it.json.body) } }));\n")
 
 
 def google(wf, name, method, url, pos, body=None, **extra):
@@ -284,7 +297,7 @@ def discovery():
         claude(w, "Claude: structure", [1120, 180]),
         code(w, "Score and verify", DISCOVERY_SCORE, [1340, 180]),
         sf(w, "Salesforce: upsert prospects", "PATCH", "/composite/sobjects/Account/Website_Domain__c", [1560, 180],
-           body="={{ JSON.stringify({ allOrNone: false, records: $json.records }) }}"),
+           body="={{ JSON.stringify({ allOrNone: false, records: $json.records.map(r => ({ Added_By__c: 'Brand discovery', Changed_By__c: 'Brand discovery', ...r })) }) }}"),
         code(w, "Summary", DISCOVERY_SUMMARY, [1780, 180]),
     ]
     return wf("outreachDiscovery", "Outreach hub 1: discover brands", nodes, chain(nodes),
@@ -388,7 +401,7 @@ def research():
         claude(w, "Claude: research with web search", [880, 180]),
         code(w, "Collect research", RESEARCH_COLLECT, [1100, 180]),
         claude(w, "Claude: structure", [1320, 180]),
-        code(w, "Merge and score", RESEARCH_MERGE, [1540, 180]),
+        code(w, "Merge and score", stamped(RESEARCH_MERGE, "Research automation"), [1540, 180]),
         sf(w, "Salesforce: update brand and log", "POST", "/composite", [1760, 180], body="={{ JSON.stringify($json.body) }}"),
         code(w, "Check saved", COMPOSITE_CHECK, [1980, 180]),
     ]
@@ -437,7 +450,8 @@ for (const t of plan.todo) {
   const parts = t.name.split(/\s+/);
   records.push({ attributes: { type: 'Contact' }, Email_Key__c: t.email, Email: t.email, AccountId: accounts[t.domain],
     FirstName: parts.length > 1 ? parts.slice(0, -1).join(' ') : '', LastName: parts[parts.length - 1] || t.email,
-    Title: t.title.slice(0, 128), LeadSource: 'Other', Description: `Imported from an enrichment export by ${t.by || 'unknown'}.` });
+    Title: t.title.slice(0, 128), LeadSource: 'Other', Description: `Imported from an enrichment export by ${t.by || 'unknown'}.`,
+    Added_By__c: (t.by ? `${t.by} (inbox sheet)` : 'Inbox sheet import').slice(0, 80), Changed_By__c: 'Inbox sheet import' });
   statuses.push({ row: t.row, status: 'imported', note: '' });
 }
 return [{ json: { records, statuses } }];
@@ -634,6 +648,11 @@ def drafts():
                                                "operator": {"type": "string", "operation": "equals"}}],
                                "combinator": "and"}, "options": {}}
     nodes = triggers(w, "drafts", {"field": "minutes", "minutesInterval": 5}) + [
+        # The portal starts outreach for qualifying brands first (only if a manager switched it on), so this run drafts them.
+        node(w, "Auto-start outreach", "n8n-nodes-base.httpRequest", 4.2, {
+            "method": "POST", "url": f"{PORTAL}/api/auto-start", "authentication": "genericCredentialType",
+            "genericAuthType": "httpHeaderAuth", "options": {"timeout": 60000}},
+            [120, 360], credentials=CRED["hook"], onError="continueRegularOutput", alwaysOutputData=True),
         sf(w, "Requested drafts", "GET", "/query", [240, 180], query=(
             "SELECT Id, Name, AccountId, Sales_Rep__c, Client__r.Name, Client__r.Pitch__c, Client__r.Ask__c, "
             "(SELECT ContactId FROM OpportunityContactRoles) "
@@ -663,15 +682,16 @@ def drafts():
         node(w, "Passed checks?", "n8n-nodes-base.if", 2.2, if_passed, [2000, 80]),
         google(w, "Gmail: create draft", "POST", "https://gmail.googleapis.com/gmail/v1/users/me/drafts", [2220, 0],
                body="={{ JSON.stringify({ message: { raw: $json.raw } }) }}", onError="continueRegularOutput"),
-        code(w, "Record draft", DRAFT_RECORD, [2440, 0]),
+        code(w, "Record draft", stamped(DRAFT_RECORD, "Draft writer"), [2440, 0]),
         sf(w, "Salesforce: task + status", "POST", "/composite", [2660, 0], body="={{ JSON.stringify($json.body) }}"),
-        code(w, "Record failed or blocked", DRAFT_RECORD_FAILED, [2220, 260]),
+        code(w, "Record failed or blocked", stamped(DRAFT_RECORD_FAILED, "Draft writer"), [2220, 260]),
         sf(w, "Salesforce: needs-fix task", "POST", "/composite", [2440, 260], body="={{ JSON.stringify($json.body) }}"),
         code(w, "Check Salesforce saved it", COMPOSITE_CHECK, [2880, 0]),
         code(w, "Check needs-fix saved", COMPOSITE_CHECK, [2660, 260]),
     ]
     to = lambda n, i=0: {"node": n, "type": "main", "index": i}
-    c = {t: {"main": [[to("Load settings")]]} for t in ("Schedule", "Run now", "Run via webhook")}
+    c = {t: {"main": [[to("Auto-start outreach")]]} for t in ("Schedule", "Run now", "Run via webhook")}
+    c["Auto-start outreach"] = {"main": [[to("Load settings")]]}
     c["Load settings"] = {"main": [[to("Requested drafts")]]}
     c.update({
         "Requested drafts": {"main": [[to("Only if any")]]},
@@ -797,7 +817,7 @@ def replies():
         node(w, "Reply or sent?", "n8n-nodes-base.if", 2.2, if_reply, [1120, 180]),
         code(w, "Build reply request", REPLY_REQUEST, [1340, 80]),
         claude(w, "Claude: classify reply", [1560, 80]),
-        code(w, "Salesforce updates", REPLY_UPDATES, [1780, 180]),
+        code(w, "Salesforce updates", stamped(REPLY_UPDATES, "Reply tracker"), [1780, 180]),
         sf(w, "Salesforce: record", "POST", "/composite", [2000, 180], body="={{ JSON.stringify($json.body) }}"),
         code(w, "Check Salesforce saved it", COMPOSITE_CHECK, [2220, 180]),
     ]

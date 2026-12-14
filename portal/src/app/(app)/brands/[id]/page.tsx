@@ -7,7 +7,7 @@ import { isDecisionMaker, parseSignals } from "@/lib/rules";
 import { loadSettings } from "@/lib/settings";
 import { picklists } from "@/lib/salesforce";
 import * as A from "@/lib/actions";
-import { Badge, Card, Empty, Field, fmtDate, fmtMoney, gmailLink, Hidden, Input, Notice, Score, Select, signalShort, statusOf, Tabs, Textarea, TopBar } from "@/components/ui";
+import { Badge, Card, Empty, Field, fmtDate, fmtMoney, gmailLink, Hidden, Input, Notice, Score, Select, signalShort, statusOf, Tabs, Textarea, TopBar, PersonLink, RecordInfo, PersonOrBot } from "@/components/ui";
 import { ConfirmSubmit, Editable, Reveal, Submit } from "@/components/client";
 import { BrandFields } from "../brand-form";
 import { DealPeople } from "../../deals/people";
@@ -46,6 +46,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
               {b.Industry && <span>· {b.Industry}</span>}
               {(b.BillingCity || b.BillingCountry) && <span>· {[b.BillingCity, b.BillingCountry].filter(Boolean).join(", ")}</span>}
             </div>
+            <RecordInfo r={b} className="mt-1" />
             <div className="mt-2 flex flex-wrap gap-2">
               {active.length ? active.map((d) => <Badge key={d.Id} tone={d.Sales_Rep__c === user.rep ? "green" : "blue"}>{d.Sales_Rep__c === user.rep ? "You" : d.Sales_Rep__c} · {clientLabel(user, d)}</Badge>) : <Badge>Not approached yet</Badge>}
               {b.Research_Status__c && <Badge tone={b.Research_Status__c === "Not a Fit" ? "grey" : "indigo"}>{b.Research_Status__c}</Badge>}
@@ -121,7 +122,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                   <div className="font-[450] text-ash-800">{i.Summary__c ?? [i.Regions__c, i.Sports__c].filter(Boolean).join(" · ")}</div>
                   <div className="mt-1 flex flex-wrap gap-1">{i.Regions__c && <Badge tone="violet">Regions: {i.Regions__c}</Badge>}{i.Sports__c && <Badge tone="violet">Sports: {i.Sports__c}</Badge>}{i.Timing__c && <Badge>{i.Timing__c}</Badge>}</div>
                   {i.Quote__c && <blockquote className="mt-1 border-l-2 border-ash-200 pl-2 text-ash-600">“{i.Quote__c}”</blockquote>}
-                  <div className="mt-1 text-xs text-ash-500">{i.Contact__r?.Name ?? "Someone"} · {fmtDate(i.Captured_On__c ?? i.CreatedDate)}{i.clientName ? ` · while pitching ${i.clientName}` : ""}</div>
+                  <div className="mt-1 text-xs text-ash-500">{i.Contact__r?.Name ?? "Someone"} · {fmtDate(i.Captured_On__c ?? i.CreatedDate)}{i.clientName ? ` · while pitching ${i.clientName}` : ""}{i.Added_By__c && <> · recorded by <PersonOrBot name={i.Added_By__c} /></>}</div>
                   <form action={A.deleteInsightAction}><Hidden values={{ id: i.Id, from }} /><ConfirmSubmit confirm="Remove this?" pendingText="Removing…">Remove</ConfirmSubmit></form>
                 </li>))}</ul>
                 : <Empty>Nothing yet. Captured automatically from replies (&quot;not Spain, we want Turkey&quot;), or add what you heard on a call.</Empty>}
@@ -138,7 +139,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
               {deals.length ? <ul className="space-y-3 text-sm">{deals.map((d) => (
                 <li key={d.Id} className="rounded-lg border border-line bg-ash-50 p-3">
                   <div className="flex items-center justify-between gap-2"><Link href={`/deals/${d.Id}`} className="font-[450] hover:text-ink-700">{clientLabel(user, d)}</Link><Badge tone="indigo">{d.StageName}</Badge></div>
-                  <div className="mt-0.5 text-ash-500">{d.Sales_Rep__c ? `${d.Sales_Rep__c === user.rep ? "You" : d.Sales_Rep__c} since ${fmtDate(d.Started_On__c ?? d.CreatedDate)}` : "No rep (released)"} · drafts: {d.Draft_Status__c ?? "–"}</div>
+                  <div className="mt-0.5 text-ash-500">{d.Sales_Rep__c ? <><PersonLink name={d.Sales_Rep__c}>{d.Sales_Rep__c === user.rep ? "You" : d.Sales_Rep__c}</PersonLink> since {fmtDate(d.Started_On__c ?? d.CreatedDate)}</> : "No rep (released)"} · drafts: {d.Draft_Status__c ?? "–"}</div>
                   {(manager || (d.Sales_Rep__c && d.Sales_Rep__c === user.rep)) && <div className="mt-2.5 flex flex-wrap items-center gap-1">
                     {d.Sales_Rep__c && <form action={A.draftNowAction}><Hidden values={{ deal: d.Id, from }} /><Submit size="sm" variant="secondary" pendingText="Starting…">Draft emails now</Submit></form>}
                     {d.Sales_Rep__c && <form action={A.releaseAction}><Hidden values={{ deal: d.Id, from }} /><Submit size="sm" variant="ghost" pendingText="Releasing…">Release</Submit></form>}
@@ -184,7 +185,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
           <div key={d.Id} className="grid gap-6 lg:grid-cols-3">
             <Card className="lg:col-span-2" title={`${d.Name.replace(/ - .*$/, "")} · ${clientLabel(user, d)}`} action={<Link href={`/deals/${d.Id}`} className="rounded-md px-1.5 py-0.5 text-sm text-ash-600 transition-colors hover:bg-fill hover:text-ash-900">Full deal page</Link>}>
               <DealQuick dealId={d.Id} stage={d.StageName} from={from} />
-              <p className="mt-3 text-sm text-ash-500">Rep {d.Sales_Rep__c ?? "–"} · value {fmtMoney(d.Amount)} · close {fmtDate(d.CloseDate)} · next step: {d.NextStep ?? "–"}</p>
+              <p className="mt-3 text-sm text-ash-500">Rep <PersonLink name={d.Sales_Rep__c} /> · value {fmtMoney(d.Amount)} · close {fmtDate(d.CloseDate)} · next step: {d.NextStep ?? "–"}</p>
             </Card>
             <Card title="People on the deal"><DealPeople deal={d} contacts={contacts} from={from} /></Card>
           </div>))}</div>

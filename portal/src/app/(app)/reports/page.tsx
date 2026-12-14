@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChartNoAxesCombined, Clock, Plus, X } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { delta, DIMS, dimValues, fmtValue, metricByKey, PERIODS, run, windowOf, type MetricDef, type Result } from "@/lib/metrics";
-import { Chart, Legend, type ChartSeries } from "@/components/chart";
+import { Chart, type ChartSeries } from "@/components/chart";
 import { PALETTE } from "@/lib/palette";
 import { Picker } from "@/components/picker";
 import { cx, TopBar } from "@/components/ui";
@@ -118,8 +118,7 @@ function ChartCard({ metric, title, sub, res, series, type = "line", labels = fa
     <section className="min-w-0 rounded-xl border border-line px-4 pb-2 pt-3">
       <Link href={`/metrics/${metric}`} className="text-lg font-[450] hover:text-ink-700">{title}</Link>
       <div className="text-sm text-ash-500">{sub} · {fmtValue(res.total, m.unit)} total</div>
-      <div className="mb-1 mt-2"><Legend series={series} /></div>
-      <Chart labels={res.labels} series={series} unit={m.unit} type={type} height={210} valueLabels={labels} />
+      <div className="mt-2"><Chart labels={res.labels} series={series} unit={m.unit} type={type} height={210} valueLabels={labels} legend /></div>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { createSign } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { setting } from "./config";
 
 // Server-to-server sign-in with the JWT bearer flow: the same connected app and integration user as n8n.
@@ -33,7 +34,45 @@ async function token() {
 
 export class SalesforceError extends Error {}
 
+/* ------------------------------------------------- who is making the change
+ * Salesforce records every change as the one integration user, so the portal stamps Added_By__c / Changed_By__c
+ * itself. Server actions, the Claude connector and the auto-start endpoint run their work inside asActor();
+ * anything else falls back to the signed-in user. Explicit values in a body are never overwritten. */
+const actorStore = new AsyncLocalStorage<string>();
+export const asActor = <T>(name: string, fn: () => Promise<T>) => actorStore.run(name.slice(0, 80), fn);
+async function actor(): Promise<string | null> {
+  const a = actorStore.getStore();
+  if (a) return a;
+  try { const { currentUser } = await import("./session"); return (await currentUser())?.name ?? null; } catch { return null; }
+}
+const STAMPED = new Set(["Account", "Contact", "Opportunity", "Client__c", "Task", "Brand_Insight__c"]);
+const stampRecord = (rec: Record<string, unknown>, who: string, isNew: boolean) => ({
+  ...(isNew && !("Added_By__c" in rec) ? { Added_By__c: who } : {}), ...(!("Changed_By__c" in rec) ? { Changed_By__c: who } : {}), ...rec,
+});
+/** Adds who-did-it to a write, by URL shape: create (POST /sobjects/X), update (PATCH /sobjects/X/id),
+ *  upsert by external id (PATCH /sobjects/X/Field/value: changed only) and the collection forms. */
+function stamp(method: string, url: string, body: unknown, who: string): unknown {
+  if (!body || typeof body !== "object" || (method !== "POST" && method !== "PATCH")) return body;
+  const path = url.replace(API, "").split("?")[0].split("/").filter(Boolean);
+  const b = body as Record<string, unknown>;
+  if (path[0] === "sobjects" && STAMPED.has(path[1])) {
+    if (method === "POST" && path.length === 2) return stampRecord(b, who, true);
+    if (method === "PATCH" && path.length >= 3) return stampRecord(b, who, false);
+  }
+  if (path[0] === "composite" && path[1] === "sobjects" && Array.isArray(b.records)) {
+    return { ...b, records: (b.records as Record<string, unknown>[]).map((r) => {
+      const type = (r.attributes as { type?: string } | undefined)?.type ?? path[2];
+      return type && STAMPED.has(type) ? stampRecord(r, who, method === "POST") : r;
+    }) };
+  }
+  if (path[0] === "composite" && path.length === 1 && Array.isArray(b.compositeRequest)) {
+    return { ...b, compositeRequest: (b.compositeRequest as { method: string; url: string; body?: unknown }[]).map((q) => ({ ...q, body: stamp(q.method, q.url, q.body, who) })) };
+  }
+  return body;
+}
+
 export async function sf<T = unknown>(method: string, url: string, body?: unknown): Promise<T> {
+  if (method === "POST" || method === "PATCH") { const who = await actor(); if (who) body = stamp(method, url, body, who); }
   const t = await token();
   const r = await fetch(`${t.instance}${API}${url}`, {
     method, cache: "no-store",

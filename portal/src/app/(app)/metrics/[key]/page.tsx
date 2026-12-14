@@ -5,10 +5,11 @@ import { requireUser } from "@/lib/session";
 import { delta, DIMS, dimValues, fmtValue, GRAINS, metricByKey, monthWindow, PERIODS, run, windowOf } from "@/lib/metrics";
 import { loadSettings } from "@/lib/settings";
 import { Progress } from "@/components/gauge";
-import { Chart, Legend } from "@/components/chart";
+import { Chart } from "@/components/chart";
 import { PALETTE } from "@/lib/palette";
 import { Picker } from "@/components/picker";
-import { cx, TopBar } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
+import { cx, PersonLink, TopBar } from "@/components/ui";
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -67,7 +68,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           )}
 
           <section className="mt-5 rounded-xl border border-line p-4">
-            {(series.length > 1 || res.compare) && <div className="mb-3"><Legend series={chartSeries} /></div>}
             {state.view === "table" ? (
               <div className="max-h-[420px] overflow-auto">
                 <table className="w-full text-sm">
@@ -75,7 +75,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                   <tbody className="divide-y divide-line">{res.labels.map((l, i) => <tr key={i} className="hover:bg-ash-50"><td className="py-2 pr-3 text-ash-600">{l}</td>{chartSeries.map((s) => <td key={s.name} className="py-2 pr-3 text-right tabular-nums">{fmtValue(s.values[i], metric.unit)}</td>)}</tr>)}</tbody>
                 </table>
               </div>
-            ) : <Chart labels={res.labels} series={chartSeries} unit={metric.unit} type={state.view === "bar" ? "bar" : "line"} height={300} />}
+            ) : <Chart labels={res.labels} series={chartSeries} unit={metric.unit} type={state.view === "bar" ? "bar" : "line"} height={300} legend={series.length > 1 || !!res.compare} />}
           </section>
 
           {/* Steep's bottom bar: time range segments and a period stepper. */}
@@ -98,21 +98,15 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {by && (
             <section className="mt-6">
               <h2 className="mb-2 text-base font-[520]">By {DIMS[by].toLowerCase()}</h2>
-              <table className="w-full text-sm">
-                <thead className="border-b border-line text-left text-ash-500 [&_th]:font-[450]"><tr><th className="py-2 pr-3">{DIMS[by]}</th><th className="py-2 pr-3 text-right">{metric.name}</th><th className="w-1/3 py-2" /></tr></thead>
-                <tbody className="divide-y divide-line">
-                  {series.map((s) => {
-                    const share = metric.unit === "percent" ? (s.total ?? 0) : res.total ? (s.total ?? 0) / res.total : 0;
-                    return (
-                      <tr key={s.name} className="hover:bg-ash-50">
-                        <td className="py-2 pr-3"><span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: s.color }} />{s.name}</span></td>
-                        <td className="py-2 pr-3 text-right tabular-nums">{fmtValue(s.total, metric.unit)}</td>
-                        <td className="py-2"><div className="h-1.5 rounded-full bg-ash-100"><div className="h-1.5 rounded-full" style={{ width: `${Math.round(Math.min(1, share) * 100)}%`, background: s.color }} /></div></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <DataTable label={`By ${DIMS[by].toLowerCase()}`} search={series.length > 8} initialSort={{ col: 1, dir: "desc" }}
+                columns={[{ label: DIMS[by] }, { label: metric.name, align: "right" }, { label: "Share", sort: false, className: "w-1/3" }]}
+                rows={series.map((s) => {
+                  const share = metric.unit === "percent" ? (s.total ?? 0) : res.total ? (s.total ?? 0) / res.total : 0;
+                  return { id: s.name, href: by === "rep" ? `/people/${encodeURIComponent(s.name)}` : undefined, values: [s.name, s.total],
+                    cells: [<span key="n" className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: s.color }} />{by === "rep" ? <PersonLink name={s.name} /> : s.name}</span>,
+                      fmtValue(s.total, metric.unit),
+                      <div key="b" className="h-1.5 rounded-full bg-ash-100"><div className="h-1.5 rounded-full" style={{ width: `${Math.round(Math.min(1, share) * 100)}%`, background: s.color }} /></div>] };
+                })} />
             </section>
           )}
         </div>

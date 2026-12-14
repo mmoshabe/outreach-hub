@@ -3,8 +3,9 @@ import { Mail, Plus } from "lucide-react";
 import { listContacts } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { isDecisionMaker } from "@/lib/rules";
-import { Badge, fmtDate, Input, LinkButton, Notice, PageHead, Pager, Select, statusOf, bandCls, bandSearchCls, bandSelectCls } from "@/components/ui";
+import { Badge, fmtDate, Input, LinkButton, Notice, PageHead, Pager, Select, statusOf, bandCls, bandSearchCls, bandSelectCls, PersonOrBot } from "@/components/ui";
 import { Submit } from "@/components/client";
+import { DataTable } from "@/components/data-table";
 
 type SP = { q?: string; dm?: string; page?: string; notice?: string; ok?: string };
 
@@ -26,26 +27,21 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
         <Submit variant="secondary" pendingText="…">Filter</Submit>
       </form>
       <div className="mb-2 text-sm text-ash-500">{res.total} contact{res.total === 1 ? "" : "s"}</div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]"><tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Title</th><th className="px-4 py-3">Brand</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Outreach</th></tr></thead>
-          <tbody className="divide-y divide-line">
-            {res.rows.map((c) => {
-              const last = res.last[c.Id];
-              return (
-                <tr key={c.Id} className="transition-colors hover:bg-ash-50">
-                  <td className="px-4 py-3"><Link href={`/contacts/${c.Id}`} className="font-[450] hover:text-ink-700">{c.Name}</Link></td>
-                  <td className="px-4 py-3">{c.Title ?? "—"} {isDecisionMaker(c.Title, res.titles) && <Badge tone="green">DM</Badge>}</td>
-                  <td className="px-4 py-3">{c.Account ? <Link href={`/brands/${c.Account.Id}`} className="hover:text-ink-700">{c.Account.Name}</Link> : "—"}</td>
-                  <td className="px-4 py-3">{c.Email ? <a href={`mailto:${c.Email}`} className="inline-flex items-center gap-1 text-ink-600 hover:underline"><Mail size={13} />{c.Email}</a> : "—"}</td>
-                  <td className="px-4 py-3">{last ? <span className="flex items-center gap-2"><Badge tone={statusOf(last).tone}>{statusOf(last).label}</Badge><span className="text-xs text-ash-400">{fmtDate(last.CreatedDate)}</span></span> : <span className="text-ash-400">Not contacted</span>}</td>
-                </tr>
-              );
-            })}
-            {!res.rows.length && <tr><td colSpan={5} className="px-4 py-12 text-center text-ash-500">No contacts match.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <DataTable label="Contacts" search={false} empty="No contacts match."
+        columns={[{ label: "Name" }, { label: "Title" }, { label: "Decision-maker", filter: true, name: "Decision-maker" }, { label: "Brand", filter: true }, { label: "Email" }, { label: "Outreach", filter: true }, { label: "Added" }, { label: "Added by", filter: true }]}
+        rows={res.rows.map((c) => {
+          const last = res.last[c.Id], st = last ? statusOf(last) : null, dm = isDecisionMaker(c.Title, res.titles);
+          return { id: c.Id, href: `/contacts/${c.Id}`, values: [c.Name, c.Title ?? "", dm ? "Yes" : "No", c.Account?.Name ?? "", c.Email ?? "", st?.label ?? "Not contacted", c.CreatedDate ?? null, c.Added_By__c ?? "Not recorded"],
+            cells: [
+              <Link key="n" href={`/contacts/${c.Id}`} className="font-[450] hover:text-ink-700">{c.Name}</Link>, c.Title ?? "—",
+              dm ? <Badge key="d" tone="green">DM</Badge> : <span key="d" className="text-ash-400">–</span>,
+              c.Account ? <Link key="b" href={`/brands/${c.Account.Id}`} className="hover:text-ink-700">{c.Account.Name}</Link> : "—",
+              c.Email ? <a key="e" href={`mailto:${c.Email}`} className="inline-flex items-center gap-1 text-ink-600 hover:underline"><Mail size={13} />{c.Email}</a> : "—",
+              last && st ? <span key="o" className="flex items-center gap-2"><Badge tone={st.tone}>{st.label}</Badge><span className="text-xs text-ash-400">{fmtDate(last.CreatedDate)}</span></span> : <span key="o" className="text-ash-400">Not contacted</span>,
+              <span key="c" className="whitespace-nowrap text-ash-500">{fmtDate(c.CreatedDate)}</span>,
+              c.Added_By__c ? <span key="by" className="text-xs"><PersonOrBot name={c.Added_By__c} /></span> : <span key="by" className="text-xs text-ash-400">–</span>,
+            ] };
+        })} />
       <Pager page={res.page} pages={res.pages} href={(p) => qs({ page: String(p) })} />
     </>
   );

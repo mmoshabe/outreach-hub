@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { OPEN_STAGES, team } from "@/lib/data";
 import { listUsers, requireUser } from "@/lib/session";
-import { Card, Empty, fmtDate, fmtMoney, PageHead, signalShort, Stat, StatStrip } from "@/components/ui";
+import { slaRate, slaReport, emptySla } from "@/lib/sla";
+import { DataTable } from "@/components/data-table";
+import { Badge, Card, Empty, fmtDate, fmtMoney, PageHead, PersonLink, signalShort, Stat, StatStrip } from "@/components/ui";
 
 export default async function Team() {
   await requireUser("manager");
   const USERS = await listUsers();
-  const { brands, tasks, stopped, deals, intros, insights, clients, dealOfTask } = await team();
+  const [{ brands, tasks, stopped, deals, intros, insights, clients, dealOfTask }, sla] = await Promise.all([team(), slaReport()]);
+  const slaPct = (v: number | null) => (v == null ? null : Math.round(v * 100));
+  const slaCell = (v: number | null, k: string) => v == null ? <span key={k} className="text-ash-400">–</span> : <Badge key={k} tone={v >= 90 ? "green" : v >= 70 ? "amber" : "red"}>{v}%</Badge>;
   const sent = tasks.filter((t) => t.Outreach_Status__c === "Sent" || t.Outreach_Status__c === "Replied");
   const replied = tasks.filter((t) => t.Outreach_Status__c === "Replied");
   const interested = replied.filter((t) => t.Reply_Outcome__c === "Interested");
@@ -36,17 +40,29 @@ export default async function Team() {
         <Stat label="Cold emails avoided" value={intros.length + stopped.length} hint={`${intros.length} intros suggested · ${insights} brand insights`} />
       </StatStrip>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="By rep" pad={false}>
-          <table className="w-full text-sm"><thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]"><tr><th className="px-5 py-2.5">Rep</th><th>Brands</th><th>Drafts</th><th>Sent</th><th>Replies</th><th>Interested</th><th className="pr-5">Pipeline</th></tr></thead>
-            <tbody className="divide-y divide-line tabular-nums">{reps.map((r) => <tr key={r.rep}><td className="px-5 py-2.5 font-[450]"><Link href={`/brands?owner=${r.rep}`} className="hover:text-ink-700">{r.rep}</Link></td><td>{r.brands}</td><td>{r.drafted}</td><td>{r.sent}</td><td>{r.replies}</td><td>{r.interested}</td><td className="pr-5">{fmtMoney(r.pipeline)}</td></tr>)}</tbody></table>
+        <Card title="By rep" className="lg:col-span-2" action={<span className="text-sm text-ash-500">Click a rep for their page · SLA = last 90 days</span>}>
+          <DataTable label="By rep" search={false} initialSort={{ col: 7, dir: "desc" }}
+            columns={[{ label: "Rep" }, { label: "Brands", align: "right" }, { label: "Drafts", align: "right" }, { label: "Sent", align: "right" }, { label: "Replies", align: "right" },
+              { label: "Interested", align: "right" }, { label: "Reply rate", align: "right" }, { label: "Pipeline", align: "right" },
+              { label: `Replies ≤ ${sla.cfg.reply_hours} h`, align: "right" }, { label: `Drafts sent ≤ ${sla.cfg.draft_days} d`, align: "right" }, { label: "Overdue", align: "right" }]}
+            rows={reps.map((r) => {
+              const s = sla.byRep.get(r.rep) ?? emptySla(), rr = slaPct(slaRate(s.replies)), dr = slaPct(slaRate(s.drafts)), rate = r.sent ? r.replies / r.sent : null;
+              return { id: r.rep, href: `/people/${encodeURIComponent(r.rep)}`, values: [r.rep, r.brands, r.drafted, r.sent, r.replies, r.interested, rate, r.pipeline, rr, dr, s.overdue.length],
+                cells: [<PersonLink key="n" name={r.rep} className="font-[450]" />, r.brands, r.drafted, r.sent, r.replies, r.interested, rate == null ? "–" : `${Math.round(rate * 100)}%`, fmtMoney(r.pipeline),
+                  slaCell(rr, "rr"), slaCell(dr, "dr"), s.overdue.length ? <Badge key="o" tone="red">{s.overdue.length}</Badge> : 0] };
+            })} />
         </Card>
-        <Card title="By client" pad={false}>
-          <table className="w-full text-sm"><thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]"><tr><th className="px-5 py-2.5">Client</th><th>Brands</th><th>Sent</th><th>Replies</th><th>Interested</th><th className="pr-5">Pipeline</th></tr></thead>
-            <tbody className="divide-y divide-line tabular-nums">{byClient.map((r) => <tr key={r.c.Id}><td className="px-5 py-2.5 font-[450]"><Link href={`/clients/${r.c.Id}`} className="hover:text-ink-700">{r.c.Name}</Link></td><td>{r.brands}</td><td>{r.sent}</td><td>{r.replies}</td><td>{r.interested}</td><td className="pr-5">{fmtMoney(r.pipeline)}</td></tr>)}</tbody></table>
+        <Card title="By client">
+          <DataTable label="By client" search={false} initialSort={{ col: 5, dir: "desc" }}
+            columns={[{ label: "Client" }, { label: "Brands", align: "right" }, { label: "Sent", align: "right" }, { label: "Replies", align: "right" }, { label: "Interested", align: "right" }, { label: "Pipeline", align: "right" }]}
+            rows={byClient.map((r) => ({ id: r.c.Id, href: `/clients/${r.c.Id}`, values: [r.c.Name, r.brands, r.sent, r.replies, r.interested, r.pipeline],
+              cells: [<Link key="n" href={`/clients/${r.c.Id}`} className="font-[450] hover:text-ink-700">{r.c.Name}</Link>, r.brands, r.sent, r.replies, r.interested, fmtMoney(r.pipeline)] }))} />
         </Card>
         <Card title="Which opening gets replies (all clients)">
-          {angles.length ? <table className="w-full text-sm"><thead className="text-left text-xs text-ash-500"><tr><th className="py-2">Opening angle</th><th>Sent</th><th>Replies</th><th>Interested</th></tr></thead>
-            <tbody className="divide-y divide-line tabular-nums">{angles.map((x) => <tr key={x.a}><td className="py-2 font-[450]">{signalShort(x.a)}</td><td>{x.sent}</td><td>{x.replies} <span className="text-ash-400">({pct(x.replies, x.sent)})</span></td><td>{x.interested}</td></tr>)}</tbody></table>
+          {angles.length ? <DataTable label="Opening angles" search={false} initialSort={{ col: 3, dir: "desc" }}
+            columns={[{ label: "Opening angle" }, { label: "Sent", align: "right" }, { label: "Replies", align: "right" }, { label: "Reply rate", align: "right" }, { label: "Interested", align: "right" }]}
+            rows={angles.map((x) => ({ id: x.a, href: `/metrics/reply_rate?period=1y&by=angle`, values: [signalShort(x.a), x.sent, x.replies, x.sent ? x.replies / x.sent : null, x.interested],
+              cells: [<span key="a" className="font-[450]">{signalShort(x.a)}</span>, x.sent, x.replies, pct(x.replies, x.sent), x.interested] }))} />
             : <Empty>Appears once emails are sent.</Empty>}
           <p className="mt-3 text-xs text-ash-400">Fed into every client&apos;s drafts automatically. Small numbers: treat as a hint until there are dozens of emails per angle.</p>
         </Card>

@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { getClient, OPEN_STAGES } from "@/lib/data";
 import { listReps, requireUser } from "@/lib/session";
 import * as A from "@/lib/actions";
-import { Badge, Card, Empty, fmtDate, fmtMoney, Hidden, Notice, Stat, StatStrip, TopBar } from "@/components/ui";
+import { Badge, Card, Empty, fmtDate, fmtMoney, Hidden, Notice, PersonLink, Stat, StatStrip, TopBar, RecordInfo } from "@/components/ui";
 import { ConfirmSubmit, Editable } from "@/components/client";
+import { DataTable } from "@/components/data-table";
 import { ClientFields } from "../client-form";
 
 export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string; ok?: string }> }) {
@@ -23,7 +24,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         <div>
           <h1 className="text-[22px] font-[520] leading-7 tracking-[-0.01em]">{c.Name}</h1>
           <div className="mt-2 flex flex-wrap gap-2">{c.Sport__c && <Badge tone="indigo">{c.Sport__c}</Badge>}{c.Region__c && <Badge tone="violet">{c.Region__c}</Badge>}
-            {c.Confidential__c && <Badge tone="amber">Confidential</Badge>}{!c.Active__c && <Badge tone="grey">Inactive</Badge>}<Badge>Rep: {c.Sales_Rep__c ?? "–"}</Badge></div>
+            {c.Confidential__c && <Badge tone="amber">Confidential</Badge>}{!c.Active__c && <Badge tone="grey">Inactive</Badge>}<Badge>Rep: <PersonLink name={c.Sales_Rep__c} /></Badge></div>
+          <RecordInfo r={c} className="mt-2" />
         </div>
       </div>
       <Notice text={sp.notice} ok={sp.ok} />
@@ -49,8 +51,11 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               : <div className="p-5"><Empty>No brand has told us it wants {[c.Region__c, c.Sport__c].filter(Boolean).join(" or ") || "this"} yet. Insights are captured from replies and notes on every client&apos;s outreach.</Empty></div>}
           </Card>
           <Card title="Deals" pad={false}>
-            {deals.length ? <table className="w-full text-sm"><thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]"><tr><th className="px-5 py-2.5">Brand</th><th className="px-5 py-2.5">Rep</th><th className="px-5 py-2.5">Stage</th><th className="px-5 py-2.5">Value</th><th className="px-5 py-2.5">Drafts</th></tr></thead>
-              <tbody className="divide-y divide-line">{deals.map((d) => <tr key={d.Id}><td className="px-5 py-2.5"><Link href={`/deals/${d.Id}`} className="font-[450] hover:text-ink-700">{d.Account?.Name}</Link></td><td className="px-5 py-2.5">{d.Sales_Rep__c ?? "–"}</td><td className="px-5 py-2.5"><Badge tone="indigo">{d.StageName}</Badge></td><td className="px-5 py-2.5">{fmtMoney(d.Amount)}</td><td className="px-5 py-2.5 text-ash-500">{d.Draft_Status__c ?? "–"}</td></tr>)}</tbody></table>
+            {deals.length ? <div className="px-5 pb-3 pt-4"><DataTable label="Deals" placeholder="Filter deals…" initialSort={{ col: 3, dir: "desc" }}
+              columns={[{ label: "Brand" }, { label: "Rep", filter: true }, { label: "Stage", filter: true }, { label: "Value", align: "right" }, { label: "Drafts", filter: true }]}
+              rows={deals.map((d) => ({ id: d.Id, href: `/deals/${d.Id}`, values: [d.Account?.Name ?? d.Name, d.Sales_Rep__c ?? "", d.StageName, d.Amount ?? null, d.Draft_Status__c ?? ""],
+                cells: [<Link key="b" href={`/deals/${d.Id}`} className="font-[450] hover:text-ink-700">{d.Account?.Name}</Link>, <PersonLink key="r" name={d.Sales_Rep__c} />,
+                  <Badge key="s" tone="indigo">{d.StageName}</Badge>, fmtMoney(d.Amount), <span key="x" className="text-ash-500">{d.Draft_Status__c ?? "–"}</span>] }))} /></div>
               : <div className="p-5"><Empty>No deals yet. Open a brand and start outreach for {c.Name}.</Empty></div>}
           </Card>
         </div>
