@@ -165,7 +165,13 @@ export async function moveDealAction(form: FormData) {
   await act(form, async () => { await D.moveDeal(str(form, "id"), str(form, "stage")); return `Moved to ${str(form, "stage")}.`; });
 }
 export async function addRoleAction(form: FormData) {
-  await act(form, async () => { await D.addContactRole(str(form, "id"), str(form, "contactId"), str(form, "role")); return "Contact added to the deal."; });
+  await act(form, async () => `${await D.addContactRole(str(form, "id"), str(form, "contactId"), str(form, "role"))} added to the deal.`);
+}
+export async function newPersonOnDealAction(form: FormData) {
+  await act(form, async () => {
+    const { accountId, ...person } = contactInput(form); // eslint-disable-line @typescript-eslint/no-unused-vars
+    return `${await D.addNewPersonToDeal(str(form, "id"), person, str(form, "role"))} saved at the brand and added to the deal.`;
+  });
 }
 export async function removeRoleAction(form: FormData) {
   await act(form, async () => { await D.removeContactRole(str(form, "roleId")); return "Removed from the deal."; });
@@ -296,6 +302,10 @@ const STARTED: Record<Workflow, string> = {
   drafts: "Drafting started: drafts appear in mailboxes within a minute or two.",
   replies: "Checking mailboxes for sends and replies: results appear within a minute.",
 };
+export async function researchAgainAction(form: FormData) {
+  await act(form, async (u) => D.requestResearch(u, str(form, "id")));
+}
+
 export async function runWorkflowAction(form: FormData) {
   await act(form, async (u) => {
     const w = str(form, "workflow") as Workflow;

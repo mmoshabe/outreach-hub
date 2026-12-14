@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Mail, Phone, Plus } from "lucide-react";
-import { clientLabel, getBrand, OPEN_STAGES, STAGES } from "@/lib/data";
+import { ExternalLink, Mail, Phone, Plus, RefreshCw } from "lucide-react";
+import { canResearch, clientLabel, getBrand, OPEN_STAGES, RESEARCH_COST, researchState, STAGES } from "@/lib/data";
 import { listUsers, requireUser } from "@/lib/session";
 import { isDecisionMaker, parseSignals } from "@/lib/rules";
 import { loadSettings } from "@/lib/settings";
@@ -10,6 +10,7 @@ import * as A from "@/lib/actions";
 import { Badge, Card, Empty, Field, fmtDate, fmtMoney, gmailLink, Hidden, Input, Notice, Score, Select, signalShort, statusOf, Tabs, Textarea, TopBar } from "@/components/ui";
 import { ConfirmSubmit, Editable, Reveal, Submit } from "@/components/client";
 import { BrandFields } from "../brand-form";
+import { DealPeople } from "../../deals/people";
 
 type SP = { tab?: string; notice?: string; ok?: string };
 
@@ -30,6 +31,8 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const signals = parseSignals(b.Prospect_Signals__c);
   const deal = deals.find((d) => d.Sales_Rep__c === user.rep) ?? deals[0];
   const activity = tasks;
+  const mayResearch = !!b.Website_Domain__c && b.Research_Status__c !== "Not a Fit" && await canResearch(user, b, allDeals);
+  const research = mayResearch ? await researchState(b.Id) : null;
   return (
     <>
       <TopBar title={b.Name} back={{ href: "/brands", label: "Brands" }} />
@@ -51,6 +54,13 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {b.Last_Researched__c && <span className="text-sm text-ash-500">Researched {fmtDate(b.Last_Researched__c)}</span>}
+          {research && (research.running
+            ? <span role="status" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-tint px-3 text-sm text-ink-700"><RefreshCw size={14} className="animate-spin" />Researching…</span>
+            : research.today
+              ? <span className="inline-flex h-8 items-center rounded-full bg-fill px-3 text-sm text-ash-500" title="One refresh per brand per day keeps AI costs down.">Refreshed today</span>
+              : <form action={A.researchAgainAction} title={`Claude searches the web for this brand's latest signals, keeps only sourced facts and re-scores it (${RESEARCH_COST}).`}>
+                  <Hidden values={{ id: b.Id, from }} /><Submit variant="secondary" pendingText="Starting…"><RefreshCw size={14} />Research again</Submit></form>)}
           {b.Research_Status__c !== "Not a Fit"
             ? <form action={A.brandStatusAction}><Hidden values={{ id: b.Id, from, status: "Not a Fit" }} /><Submit variant="ghost" pendingText="…">Not a fit</Submit></form>
             : <form action={A.brandStatusAction}><Hidden values={{ id: b.Id, from, status: "Researched" }} /><Submit variant="ghost" pendingText="…">Back on the list</Submit></form>}
@@ -176,9 +186,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
               <DealQuick dealId={d.Id} stage={d.StageName} from={from} />
               <p className="mt-3 text-sm text-ash-500">Rep {d.Sales_Rep__c ?? "–"} · value {fmtMoney(d.Amount)} · close {fmtDate(d.CloseDate)} · next step: {d.NextStep ?? "–"}</p>
             </Card>
-            <Card title="People on the deal">
-              {d.OpportunityContactRoles?.records.length ? <ul className="space-y-2 text-sm">{d.OpportunityContactRoles.records.map((r) => <li key={r.Id}><span className="font-[450]">{r.Contact.Name}</span> <span className="text-ash-500">· {r.Role ?? "—"}</span></li>)}</ul> : <Empty>Added when drafts are written.</Empty>}
-            </Card>
+            <Card title="People on the deal"><DealPeople deal={d} contacts={contacts} from={from} /></Card>
           </div>))}</div>
       ) : <Empty>No deals yet. Start outreach for a client on the Overview tab.</Empty>)}
 

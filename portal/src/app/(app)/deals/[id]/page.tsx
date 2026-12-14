@@ -6,6 +6,7 @@ import { picklists } from "@/lib/salesforce";
 import * as A from "@/lib/actions";
 import { Badge, Card, Empty, Field, fmtDate, fmtMoney, Hidden, Input, Notice, PageHead, Select, statusOf, Textarea } from "@/components/ui";
 import { Editable, Submit } from "@/components/client";
+import { DealPeople } from "../people";
 
 export default async function DealPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string; ok?: string }> }) {
   const user = await requireUser();
@@ -14,7 +15,6 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   if (!found) notFound();
   const { deal: d, tasks, contacts } = found;
   const from = `/deals/${d.Id}`;
-  const roles = d.OpportunityContactRoles?.records ?? [];
   const idx = STAGES.indexOf(d.StageName);
   return (
     <>
@@ -67,17 +67,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
           </Card>
         </div>
         <div className="space-y-6">
-          <Card title="People on the deal">
-            {roles.length ? <ul className="mb-4 space-y-2 text-sm">{roles.map((r) => (
-              <li key={r.Id} className="flex items-center justify-between gap-2"><span><Link href={`/contacts/${r.ContactId}`} className="font-[450] hover:text-ink-700">{r.Contact.Name}</Link><span className="block text-xs text-ash-500">{r.Role ?? "—"} · {r.Contact.Title ?? ""}</span></span>
-                <form action={A.removeRoleAction}><Hidden values={{ roleId: r.Id, from }} /><Submit variant="ghost" pendingText="…" className="!px-2 !py-1 text-xs">Remove</Submit></form></li>))}</ul>
-              : <div className="mb-4"><Empty>Nobody yet.</Empty></div>}
-            <form action={A.addRoleAction} className="space-y-2"><Hidden values={{ id: d.Id, from }} />
-              <Select name="contactId" required placeholder="Add a person…" options={contacts.filter((c) => !roles.some((r) => r.ContactId === c.Id)).map((c) => ({ value: c.Id, label: `${c.Name}${c.Title ? `, ${c.Title}` : ""}` }))} />
-              <Select name="role" defaultValue="Decision Maker" options={["Decision Maker", "Economic Buyer", "Influencer", "Evaluator", "Technical Buyer", "Business User", "Executive Sponsor", "Other"]} />
-              <Submit variant="secondary">Add to deal</Submit>
-            </form>
-          </Card>
+          <Card title="People on the deal"><DealPeople deal={d} contacts={contacts} from={from} /></Card>
           <Card title="Add a note">
             <form action={A.addNoteAction} className="space-y-3"><Hidden values={{ whatId: d.Id, from }} /><Textarea name="text" required placeholder="What happened, what's next" /><Submit>Save note</Submit></form>
           </Card>

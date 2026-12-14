@@ -13,6 +13,9 @@ export default async function Automations({ searchParams }: { searchParams: Prom
     { key: "discover", name: "Find new brands", when: "By hand (or weekly)", cost: "$0.50–2 per run", last: a.brand, lastLabel: "Newest brand",
       what: `Claude searches the web for up to ${a.settings.discovery.brands} brands showing the team's signals, keeps only facts with a source it actually found, scores them, flags partner conflicts, and adds them to the shared list.`,
       enabled: discovery, off: user.role === "manager" ? "Switched off in this demo to avoid AI costs." : "Managers run discovery." },
+    { key: "research", name: "Research a brand again", when: "From a brand's page", cost: "About $0.20–0.40 per brand", last: a.research, lastLabel: "Last refresh",
+      what: "Research again on a brand's page: Claude searches the web for that brand's latest signals, keeps only facts with a source it actually found, replaces outdated facts, re-scores the brand and logs what changed. One refresh per brand per day, and a daily cap for the team.",
+      enabled: true, manual: true, off: "" },
     { key: "contacts", name: "Import from the inbox sheet", when: "Every 15 minutes", cost: "Free", last: a.contact, lastLabel: "Newest contact",
       what: "Reads new rows in the shared inbox sheet, keeps decision-makers only, stores each person once on their brand, and writes each row's outcome back to the sheet.", enabled: true },
     { key: "drafts", name: "Draft first emails", when: "Every 5 minutes", cost: "About $0.005 per draft", last: a.draft, lastLabel: "Latest draft",
@@ -32,7 +35,9 @@ export default async function Automations({ searchParams }: { searchParams: Prom
               <div><dt className="text-ash-500">{f.lastLabel}</dt><dd>{f.last ? `${ago(f.last.CreatedDate ?? f.last.LastModifiedDate)}` : "never"}</dd></div>
               <div><dt className="text-ash-500">AI cost</dt><dd>{f.cost}</dd></div>
             </dl>
-            <div className="mt-4">{f.enabled
+            <div className="mt-4">{"manual" in f && f.manual
+              ? <p className="text-xs text-ash-500">Managers, and reps working the brand, start it with <span className="font-[450] text-ash-700">Research again</span> on the brand&apos;s page.</p>
+              : f.enabled
               ? <form action={runWorkflowAction}><Hidden values={{ workflow: f.key, from: "/automations" }} /><Submit variant="secondary" pendingText="Starting…">Run now</Submit></form>
               : <p className="text-xs text-ash-500">{f.off}</p>}</div>
           </Card>

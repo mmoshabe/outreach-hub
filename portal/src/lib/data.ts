@@ -3,6 +3,8 @@ import { composite, isId, query, sf, soqlString as q } from "./salesforce";
 import { CLAIM_DAYS, conflictFor, emailDomain, formatSignals, isDecisionMaker, normDomain, parseSignals, score, type Signal } from "./rules";
 import { loadSettings, type Settings } from "./settings";
 import { listUsers, type User } from "./session";
+import { startWorkflow } from "./n8n";
+import { optional } from "./config";
 
 // Every read and write goes to Salesforce, the single record. The portal keeps nothing of its own.
 
@@ -507,7 +509,24 @@ export async function moveDeal(id: string, stage: string) {
 }
 
 export async function addContactRole(dealId: string, contactId: string, role: string) {
+  if (!isId(dealId) || !isId(contactId)) throw new Error("Pick a person.");
+  const [d] = await query<{ AccountId: string; OpportunityContactRoles: { records: { ContactId: string }[] } | null }>(
+    `SELECT AccountId, (SELECT ContactId FROM OpportunityContactRoles) FROM Opportunity WHERE Id = ${q(dealId)}`);
+  if (!d) throw new Error("That deal no longer exists.");
+  if (d.OpportunityContactRoles?.records.some((r) => r.ContactId === contactId)) throw new Error("That person is already on the deal.");
+  const [c] = await query<{ AccountId: string | null; Name: string }>(`SELECT AccountId, Name FROM Contact WHERE Id = ${q(contactId)}`);
+  if (!c || c.AccountId !== d.AccountId) throw new Error("Only people at this deal's brand can be added.");
   await sf("POST", "/sobjects/OpportunityContactRole", { OpportunityId: dealId, ContactId: contactId, Role: role || "Decision Maker" });
+  return c.Name;
+}
+
+/** A new person at the deal's brand, saved as a contact and added to the deal. */
+export async function addNewPersonToDeal(dealId: string, i: Omit<ContactInput, "accountId">, role: string) {
+  if (!isId(dealId)) throw new Error("That deal no longer exists.");
+  const [d] = await query<{ AccountId: string }>(`SELECT AccountId FROM Opportunity WHERE Id = ${q(dealId)}`);
+  if (!d) throw new Error("That deal no longer exists.");
+  const id = await createContact({ ...i, accountId: d.AccountId });
+  return addContactRole(dealId, id, role);
 }
 
 export async function removeContactRole(roleId: string) {
@@ -614,14 +633,15 @@ export async function team() {
 
 export async function automationActivity() {
   const latest = async (soql: string) => (await query<{ CreatedDate?: string; LastModifiedDate?: string; Name?: string; Subject?: string }>(soql))[0] ?? null;
-  const [brand, contact, draft, reply, settings] = await Promise.all([
+  const [brand, research, contact, draft, reply, settings] = await Promise.all([
     latest("SELECT Name, CreatedDate FROM Account WHERE Prospect_Score__c != null ORDER BY CreatedDate DESC LIMIT 1"),
+    latest("SELECT Subject, CreatedDate FROM Task WHERE Subject LIKE 'Research refreshed%' ORDER BY CreatedDate DESC LIMIT 1"),
     latest("SELECT Name, CreatedDate FROM Contact WHERE Email_Key__c != null ORDER BY CreatedDate DESC LIMIT 1"),
     latest("SELECT Subject, CreatedDate FROM Task WHERE Outreach_Status__c != null ORDER BY CreatedDate DESC LIMIT 1"),
     latest("SELECT Subject, LastModifiedDate FROM Task WHERE Outreach_Status__c IN ('Sent','Replied') ORDER BY LastModifiedDate DESC LIMIT 1"),
     loadSettings(),
   ]);
-  return { brand, contact, draft, reply, settings };
+  return { brand, research, contact, draft, reply, settings };
 }
 
 export { CLAIM_DAYS };
@@ -673,4 +693,53 @@ export async function decideProposal(user: User, taskId: string, approve: boolea
   if (result.ok) await updateTask(t.Id, { Status: "Completed",
     Description: `${t.Description}\n\n${approve ? "Approved" : "Rejected"} by ${user.name} on ${today()}.${approve ? ` Result: ${result.message}` : ""}`.slice(0, 32000) });
   return result;
+}
+
+/* ---------------------------------------------------------------- research one brand again */
+
+export const RESEARCH_COST = "about $0.20–0.40";
+const RESEARCH_ASKED = "Research requested by ";
+const RESEARCH_DONE = "Research refreshed";
+const dailyResearchLimit = () => Math.max(0, Number(optional("RESEARCH_DAILY_LIMIT") ?? 10) || 0);
+
+/** Whether a refresh for this brand is running, or already ran today (one per brand per day keeps AI costs down). */
+export async function researchState(brandId: string) {
+  const ts = await query<{ Subject: string; CreatedDate: string }>(
+    `SELECT Subject, CreatedDate FROM Task WHERE WhatId = ${q(brandId)} AND CreatedDate = TODAY AND (Subject LIKE '${RESEARCH_ASKED}%' OR Subject LIKE '${RESEARCH_DONE}%') ORDER BY CreatedDate DESC`);
+  const asked = ts.find((t) => t.Subject.startsWith(RESEARCH_ASKED));
+  const done = ts.find((t) => t.Subject.startsWith(RESEARCH_DONE));
+  return { running: !!asked && (!done || done.CreatedDate < asked.CreatedDate), today: !!asked };
+}
+
+export async function canResearch(user: User, b: Brand, deals: { Sales_Rep__c: string | null }[]) {
+  return user.role === "manager" || (!!user.rep && (b.Sales_Rep__c === user.rep || deals.some((d) => d.Sales_Rep__c === user.rep)));
+}
+
+/** Ask the research workflow to re-research one brand. Logged as a task, which is also the daily limit's count. */
+export async function requestResearch(user: User, brandId: string): Promise<Result> {
+  if (!isId(brandId)) return { ok: false, message: "That brand no longer exists." };
+  const [b] = await query<Brand>(`SELECT ${BRAND} FROM Account WHERE Id = ${q(brandId)}`);
+  if (!b) return { ok: false, message: "That brand no longer exists." };
+  const deals = await query<{ Sales_Rep__c: string | null }>(`SELECT Sales_Rep__c FROM Opportunity WHERE AccountId = ${q(brandId)}`);
+  if (!(await canResearch(user, b, deals))) return { ok: false, message: "Only a manager or a rep working this brand can research it again." };
+  if (!b.Website_Domain__c) return { ok: false, message: "Add the brand's website first: research needs it to find the right company." };
+  if (b.Research_Status__c === "Not a Fit") return { ok: false, message: "This brand is marked Not a fit. Put it back on the list first." };
+  const state = await researchState(brandId);
+  if (state.running) return { ok: false, message: "Research for this brand is already running. Results appear in a minute or two." };
+  if (state.today) return { ok: false, message: "This brand was already researched today. Try again tomorrow." };
+  const limit = dailyResearchLimit();
+  const [{ expr0: used }] = await query<{ expr0: number }>(`SELECT COUNT(Id) FROM Task WHERE CreatedDate = TODAY AND Subject LIKE '${RESEARCH_ASKED}%'`);
+  if (used >= limit) return { ok: false, message: `The team has used today's ${limit} research runs. Try again tomorrow.` };
+  const today = new Date().toISOString().slice(0, 10);
+  const log = await sf<{ id: string }>("POST", "/sobjects/Task", {
+    WhatId: brandId, Subject: `${RESEARCH_ASKED}${user.name}`, Status: "Completed", Priority: "Normal", ActivityDate: today,
+    Description: `Started from the portal. Claude re-researches the brand with web search (${RESEARCH_COST}).`,
+  });
+  try {
+    await startWorkflow("research", { accountId: brandId });
+  } catch (e) {
+    await sf("DELETE", `/sobjects/Task/${log.id}`).catch(() => undefined);
+    throw e;
+  }
+  return { ok: true, message: `Researching ${b.Name} again. New facts, sources and the score appear here in a minute or two.` };
 }
