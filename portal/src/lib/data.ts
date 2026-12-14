@@ -700,24 +700,39 @@ export async function decideProposal(user: User, taskId: string, approve: boolea
   return result;
 }
 
-/* ---------------------------------------------------------------- research one brand again */
+/* ---------------------------------------------------------------- research one brand */
 
-export const RESEARCH_COST = "about $0.20–0.40";
+export const RESEARCH_COST = "about $0.30–0.60";
 const RESEARCH_ASKED = "Research requested by ";
 const RESEARCH_DONE = "Research refreshed";
+const RESEARCH_TIMEOUT_MS = 15 * 60000;
 const dailyResearchLimit = () => Math.max(0, Number(optional("RESEARCH_DAILY_LIMIT") ?? 10) || 0);
 
-/** Whether a refresh for this brand is running, or already ran today (one per brand per day keeps AI costs down). */
-export async function researchState(brandId: string) {
-  const ts = await query<{ Subject: string; CreatedDate: string }>(
-    `SELECT Subject, CreatedDate FROM Task WHERE WhatId = ${q(brandId)} AND CreatedDate = TODAY AND (Subject LIKE '${RESEARCH_ASKED}%' OR Subject LIKE '${RESEARCH_DONE}%') ORDER BY CreatedDate DESC`);
+export type ResearchState = { running: boolean; startedAt: string | null; today: boolean; failed: boolean;
+  finished: { at: string; subject: string; summary: string; recent: boolean } | null };
+
+/** Whether research for this brand is running, finished or stalled today (one run per brand per day keeps AI costs down).
+ *  A run with no result after 15 minutes counts as failed, and can be started again. */
+export async function researchState(brandId: string): Promise<ResearchState> {
+  const ts = await query<{ Subject: string; CreatedDate: string; Description: string | null }>(
+    `SELECT Subject, CreatedDate, Description FROM Task WHERE WhatId = ${q(brandId)} AND CreatedDate = TODAY AND (Subject LIKE '${RESEARCH_ASKED}%' OR Subject LIKE '${RESEARCH_DONE}%') ORDER BY CreatedDate DESC`);
   const asked = ts.find((t) => t.Subject.startsWith(RESEARCH_ASKED));
   const done = ts.find((t) => t.Subject.startsWith(RESEARCH_DONE));
-  return { running: !!asked && (!done || done.CreatedDate < asked.CreatedDate), today: !!asked };
+  const waiting = !!asked && (!done || done.CreatedDate < asked.CreatedDate);
+  const failed = waiting && Date.now() - Date.parse(asked!.CreatedDate) > RESEARCH_TIMEOUT_MS;
+  return {
+    running: waiting && !failed, startedAt: asked?.CreatedDate ?? null, failed, today: !!done && !failed,
+    finished: done ? { at: done.CreatedDate, subject: done.Subject, summary: (done.Description ?? "").split("\n\n")[0], recent: Date.now() - Date.parse(done.CreatedDate) < 60 * 60000 } : null,
+  };
 }
 
-export async function canResearch(user: User, b: Brand, deals: { Sales_Rep__c: string | null }[]) {
-  return user.role === "manager" || (!!user.rep && (b.Sales_Rep__c === user.rep || deals.some((d) => d.Sales_Rep__c === user.rep)));
+/** Managers, reps working the brand, and any rep while nobody is working it yet. */
+export async function canResearch(user: User, b: Brand, deals: { Sales_Rep__c: string | null; StageName?: string }[]) {
+  if (user.role === "manager") return true;
+  if (!user.rep) return false;
+  const working = deals.filter((d) => d.Sales_Rep__c && (!d.StageName || OPEN_STAGES.includes(d.StageName))).map((d) => d.Sales_Rep__c);
+  if (b.Sales_Rep__c === user.rep || working.includes(user.rep)) return true;
+  return !b.Sales_Rep__c && working.length === 0;
 }
 
 /** Ask the research workflow to re-research one brand. Logged as a task, which is also the daily limit's count. */
@@ -725,12 +740,12 @@ export async function requestResearch(user: User, brandId: string): Promise<Resu
   if (!isId(brandId)) return { ok: false, message: "That brand no longer exists." };
   const [b] = await query<Brand>(`SELECT ${BRAND} FROM Account WHERE Id = ${q(brandId)}`);
   if (!b) return { ok: false, message: "That brand no longer exists." };
-  const deals = await query<{ Sales_Rep__c: string | null }>(`SELECT Sales_Rep__c FROM Opportunity WHERE AccountId = ${q(brandId)}`);
-  if (!(await canResearch(user, b, deals))) return { ok: false, message: "Only a manager or a rep working this brand can research it again." };
+  const deals = await query<{ Sales_Rep__c: string | null; StageName: string }>(`SELECT Sales_Rep__c, StageName FROM Opportunity WHERE AccountId = ${q(brandId)}`);
+  if (!(await canResearch(user, b, deals))) return { ok: false, message: "Only a manager, or a rep working this brand, can research it." };
   if (!b.Website_Domain__c) return { ok: false, message: "Add the brand's website first: research needs it to find the right company." };
   if (b.Research_Status__c === "Not a Fit") return { ok: false, message: "This brand is marked Not a fit. Put it back on the list first." };
   const state = await researchState(brandId);
-  if (state.running) return { ok: false, message: "Research for this brand is already running. Results appear in a minute or two." };
+  if (state.running) return { ok: false, message: "Research for this brand is already running. Results appear here in a few minutes." };
   if (state.today) return { ok: false, message: "This brand was already researched today. Try again tomorrow." };
   const limit = dailyResearchLimit();
   const [{ expr0: used }] = await query<{ expr0: number }>(`SELECT COUNT(Id) FROM Task WHERE CreatedDate = TODAY AND Subject LIKE '${RESEARCH_ASKED}%'`);
@@ -738,7 +753,7 @@ export async function requestResearch(user: User, brandId: string): Promise<Resu
   const today = new Date().toISOString().slice(0, 10);
   const log = await sf<{ id: string }>("POST", "/sobjects/Task", {
     WhatId: brandId, Subject: `${RESEARCH_ASKED}${user.name}`, Status: "Completed", Priority: "Normal", ActivityDate: today,
-    Description: `Started from the portal. Claude re-researches the brand with web search (${RESEARCH_COST}).`,
+    Description: `Started from the portal. Claude researches the brand with web search: signals, company details and decision-makers (${RESEARCH_COST}).`,
   });
   try {
     await startWorkflow("research", { accountId: brandId });
@@ -746,7 +761,7 @@ export async function requestResearch(user: User, brandId: string): Promise<Resu
     await sf("DELETE", `/sobjects/Task/${log.id}`).catch(() => undefined);
     throw e;
   }
-  return { ok: true, message: `Researching ${b.Name} again. New facts, sources and the score appear here in a minute or two.` };
+  return { ok: true, message: `Researching ${b.Name}. Company details, decision-makers, sourced facts and the score fill in here in a few minutes.` };
 }
 
 /* ---------------------------------------------------------------- start outreach automatically */

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Mail, Phone, Plus, RefreshCw } from "lucide-react";
+import { ExternalLink, Mail, Phone, Plus, Sparkles } from "lucide-react";
 import { canResearch, clientLabel, getBrand, OPEN_STAGES, RESEARCH_COST, researchState, STAGES } from "@/lib/data";
 import { listUsers, requireUser } from "@/lib/session";
 import { isDecisionMaker, parseSignals } from "@/lib/rules";
@@ -9,8 +9,10 @@ import { picklists } from "@/lib/salesforce";
 import * as A from "@/lib/actions";
 import { Badge, Card, Empty, Field, fmtDate, fmtMoney, gmailLink, Hidden, Input, Notice, Score, Select, signalShort, statusOf, Tabs, Textarea, TopBar, PersonLink, RecordInfo, PersonOrBot } from "@/components/ui";
 import { ConfirmSubmit, Editable, Reveal, Submit } from "@/components/client";
+import { Spinner } from "@/components/motion";
 import { BrandFields } from "../brand-form";
 import { DealPeople } from "../../deals/people";
+import { PeopleSearching, ResearchBanner } from "./research";
 
 type SP = { tab?: string; notice?: string; ok?: string };
 
@@ -31,8 +33,9 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const signals = parseSignals(b.Prospect_Signals__c);
   const deal = deals.find((d) => d.Sales_Rep__c === user.rep) ?? deals[0];
   const activity = tasks;
-  const mayResearch = !!b.Website_Domain__c && b.Research_Status__c !== "Not a Fit" && await canResearch(user, b, allDeals);
-  const research = mayResearch ? await researchState(b.Id) : null;
+  const mayResearch = b.Research_Status__c !== "Not a Fit" && await canResearch(user, b, allDeals);
+  const research = await researchState(b.Id);
+  const researchLabel = b.Last_Researched__c ? "Research again" : "Research";
   return (
     <>
       <TopBar title={b.Name} back={{ href: "/brands", label: "Brands" }} />
@@ -56,18 +59,21 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {b.Last_Researched__c && <span className="text-sm text-ash-500">Researched {fmtDate(b.Last_Researched__c)}</span>}
-          {research && (research.running
-            ? <span role="status" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-tint px-3 text-sm text-ink-700"><RefreshCw size={14} className="animate-spin" />Researching…</span>
+          {mayResearch && (research.running
+            ? <span role="status" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-tint px-3 text-sm text-ink-700"><Spinner size={13} />Researching…</span>
             : research.today
-              ? <span className="inline-flex h-8 items-center rounded-full bg-fill px-3 text-sm text-ash-500" title="One refresh per brand per day keeps AI costs down.">Refreshed today</span>
-              : <form action={A.researchAgainAction} title={`Claude searches the web for this brand's latest signals, keeps only sourced facts and re-scores it (${RESEARCH_COST}).`}>
-                  <Hidden values={{ id: b.Id, from }} /><Submit variant="secondary" pendingText="Starting…"><RefreshCw size={14} />Research again</Submit></form>)}
+              ? <span className="inline-flex h-8 items-center rounded-full bg-fill px-3 text-sm text-ash-500" title="One research run per brand per day keeps AI costs down.">Researched today</span>
+              : !b.Website_Domain__c
+                ? <span className="inline-flex h-8 cursor-not-allowed items-center gap-1.5 rounded-full bg-fill px-3 text-sm text-ash-400" title="Add the brand's website first (Edit brand), so research finds the right company."><Sparkles size={14} />{researchLabel}</span>
+                : <form action={A.researchAgainAction} title={`Claude searches the web for this brand: company details, current decision-makers and sourced signals. Fills empty fields only and re-scores it (${RESEARCH_COST}).`}>
+                    <Hidden values={{ id: b.Id, from }} /><Submit variant="secondary" pendingText="Starting research…"><Sparkles size={14} />{researchLabel}</Submit></form>)}
           {b.Research_Status__c !== "Not a Fit"
             ? <form action={A.brandStatusAction}><Hidden values={{ id: b.Id, from, status: "Not a Fit" }} /><Submit variant="ghost" pendingText="…">Not a fit</Submit></form>
             : <form action={A.brandStatusAction}><Hidden values={{ id: b.Id, from, status: "Researched" }} /><Submit variant="ghost" pendingText="…">Back on the list</Submit></form>}
         </div>
       </div>
       <Notice text={sp.notice} ok={sp.ok} />
+      <ResearchBanner state={{ running: research.running, startedAt: research.startedAt, failed: research.failed && mayResearch, finished: research.finished }} />
       <Tabs active={tab} items={[
         { key: "overview", href: `/brands/${b.Id}?tab=overview`, label: "Overview" },
         { key: "people", href: `/brands/${b.Id}?tab=people`, label: `People (${contacts.length})` },
@@ -133,7 +139,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
               {contacts.length ? <ul className="space-y-3 text-sm">{contacts.map((c) => (
                 <li key={c.Id}><Link href={`/contacts/${c.Id}`} className="font-[450] hover:text-ink-700">{c.Name}</Link>
                   <div className="text-ash-500">{c.Title ?? "—"}{!isDecisionMaker(c.Title, settings.decision_maker_titles) && <span className="ml-1 text-xs text-amber-700">(not a decision-maker)</span>}</div></li>))}</ul>
-                : <Empty>No contacts yet. <Link href={`/brands/${b.Id}?tab=people`} className="text-ink-600 hover:underline">Add one</Link> or <Link href="/import" className="text-ink-600 hover:underline">import</Link>.</Empty>}
+                : research.running ? <PeopleSearching /> : <Empty>No contacts yet. Use {researchLabel} above, <Link href={`/brands/${b.Id}?tab=people`} className="text-ink-600 hover:underline">add one</Link> or <Link href="/import" className="text-ink-600 hover:underline">import</Link>.</Empty>}
             </Card>
             <Card title="Outreach by client">
               {deals.length ? <ul className="space-y-3 text-sm">{deals.map((d) => (
@@ -170,12 +176,15 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             </Reveal>} pad={false}>
             {contacts.length ? <table className="w-full text-sm"><thead className="border-b border-line text-left text-sm text-ash-500 [&_th]:font-[450]"><tr><th className="px-5 py-2.5">Name</th><th className="px-5 py-2.5">Title</th><th className="px-5 py-2.5">Email</th><th className="px-5 py-2.5">Phone</th><th /></tr></thead>
               <tbody className="divide-y divide-line">{contacts.map((c) => (
-                <tr key={c.Id}><td className="px-5 py-3"><Link href={`/contacts/${c.Id}`} className="font-[450] hover:text-ink-700">{c.Name}</Link></td>
+                <tr key={c.Id}><td className="px-5 py-3"><Link href={`/contacts/${c.Id}`} className="font-[450] hover:text-ink-700">{c.Name}</Link>
+                  {c.Added_By__c === "Research automation" && (() => { const src = c.Description?.match(/https?:\/\/\S+/)?.[0];
+                    return <div className="mt-0.5"><Badge tone="violet">Found by research</Badge>{src && <a href={src} target="_blank" rel="noreferrer" className="ml-1.5 inline-flex items-center gap-0.5 text-xs text-ink-600 hover:underline">source<ExternalLink size={10} /></a>}</div>; })()}</td>
                   <td className="px-5 py-3">{c.Title ?? "—"} {isDecisionMaker(c.Title, settings.decision_maker_titles) ? <Badge tone="green">Decision-maker</Badge> : null}</td>
-                  <td className="px-5 py-3">{c.Email ? <a className="inline-flex items-center gap-1 text-ink-600 hover:underline" href={`mailto:${c.Email}`}><Mail size={13} />{c.Email}</a> : "—"}</td>
+                  <td className="px-5 py-3">{c.Email ? <a className="inline-flex items-center gap-1 text-ink-600 hover:underline" href={`mailto:${c.Email}`}><Mail size={13} />{c.Email}</a> : <span className="text-ash-400">— <span className="text-xs">add before outreach</span></span>}</td>
                   <td className="px-5 py-3">{c.Phone || c.MobilePhone ? <a className="inline-flex items-center gap-1" href={`tel:${c.Phone || c.MobilePhone}`}><Phone size={13} />{c.Phone || c.MobilePhone}</a> : "—"}</td>
                   <td className="px-5 py-3 text-right"><Link href={`/contacts/${c.Id}`} className="text-ink-600 hover:underline">Edit</Link></td></tr>))}</tbody></table>
-              : <div className="p-5"><Empty>No people yet. Add them here, or paste an export on <Link href="/import" className="text-ink-600 hover:underline">Import contacts</Link>.</Empty></div>}
+              : !research.running && <div className="p-5"><Empty>No people yet. Use {researchLabel} to find decision-makers, add them here, or paste an export on <Link href="/import" className="text-ink-600 hover:underline">Import contacts</Link>.</Empty></div>}
+            {research.running && <PeopleSearching />}
           </Card>
         </div>
       )}
